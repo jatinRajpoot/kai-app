@@ -6,7 +6,7 @@ on:
       - main
 
 env:
-  GCP_REGION: us-central1
+  GCP_REGION: asia-south2
   ARTIFACT_REPO: kai-app-repo
   SERVICE_NAME: kai-app
 
