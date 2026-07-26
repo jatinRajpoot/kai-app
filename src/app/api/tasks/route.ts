@@ -5,6 +5,8 @@ import { createTaskSchema } from '@/lib/validations/task'
 import { eq, desc, getTableColumns } from 'drizzle-orm'
 import { getOrCreateUser } from '@/lib/user-sync'
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     const dbUser = await getOrCreateUser()
