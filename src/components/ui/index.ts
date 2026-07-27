@@ -70,3 +70,6 @@ export {
   useCommandPalette,
 } from "./command-palette"
 export { EmptyState } from "./empty-state"
+export { HsvColorPicker } from "./hsv-color-picker"
+export type { HsvColorPickerProps } from "./hsv-color-picker"
+

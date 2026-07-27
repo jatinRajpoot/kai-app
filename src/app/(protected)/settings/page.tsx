@@ -40,6 +40,8 @@ import {
   type ButtonRadius,
   type ThemeMode,
 } from "@/components/theme-provider"
+import { HsvColorPicker } from "@/components/ui/hsv-color-picker"
+
 
 interface NotificationPref {
   id: string
@@ -488,7 +490,11 @@ function ThemeCustomizerSection() {
             </Badge>
           </div>
 
-          <div className="grid grid-cols-4 sm:grid-cols-8 gap-3 mb-4">
+          <p className="text-xs text-muted-foreground mb-3">
+            Select a curated preset or use the interactive HSV Color Wheel below to fine-tune your custom accent color.
+          </p>
+
+          <div className="grid grid-cols-4 sm:grid-cols-8 gap-3 mb-5">
             {(Object.keys(ACCENT_PRESETS) as ColorPreset[]).map((presetKey) => {
               const preset = ACCENT_PRESETS[presetKey]
               const isSelected = colorPreset === presetKey
@@ -510,28 +516,16 @@ function ThemeCustomizerSection() {
             })}
           </div>
 
-          {/* Custom Color Selector Input */}
-          <div className="flex items-center gap-3 pt-2">
-            <div className="flex items-center gap-2 border border-border rounded-xl p-2 bg-card">
-              <input
-                type="color"
-                value={customColor}
-                onChange={(e) => {
-                  setCustomColor(e.target.value)
-                  setColorPreset("custom")
-                }}
-                className="h-7 w-7 rounded-lg border-0 cursor-pointer p-0 bg-transparent"
-              />
-              <span className="text-xs font-mono font-medium text-foreground">{customColor}</span>
-            </div>
-            <Button
-              variant={colorPreset === "custom" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setColorPreset("custom")}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              Apply Custom Hex
-            </Button>
+          {/* Interactive HSV Color Wheel Picker */}
+          <div className="pt-2">
+            <HsvColorPicker
+              color={customColor}
+              onChange={(hex) => {
+                setCustomColor(hex)
+                setColorPreset("custom")
+              }}
+              className="w-full"
+            />
           </div>
         </div>
 
