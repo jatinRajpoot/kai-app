@@ -71,7 +71,10 @@ export function TasksContent({ initialTasks }: { initialTasks: TaskRowTask[] }) 
     })
   }, [tasks, statusFilter, priorityFilter, search])
 
-  async function handleToggleStatus(task: TaskRowTask) {
+  // ⚡ Bolt Optimization: Memoize handlers passed to React.memo(TaskRow)
+  // Why: Inline functions break referential equality, causing all rows to re-render when TasksContent renders (e.g. on search).
+  // Impact: Prevents O(N) child component re-renders per keystroke in search/filter.
+  const handleToggleStatus = useCallback(async (task: TaskRowTask) => {
     const newStatus = task.status === 'done' ? 'todo' : 'done'
     setTasks((prev) =>
       prev.map((t) => (t.id === task.id ? { ...t, status: newStatus } : t))
@@ -88,13 +91,13 @@ export function TasksContent({ initialTasks }: { initialTasks: TaskRowTask[] }) 
       )
     }
     toast(newStatus === 'done' ? 'Task completed' : 'Task reopened', 'success')
-  }
+  }, [toast])
 
-  function handleEdit(task: TaskRowTask) {
+  const handleEdit = useCallback((task: TaskRowTask) => {
     setSelectedTask(task)
-  }
+  }, [])
 
-  async function handleDelete(task: TaskRowTask) {
+  const handleDelete = useCallback(async (task: TaskRowTask) => {
     setTasks((prev) => prev.filter((t) => t.id !== task.id))
     try {
       await fetch(`/api/tasks/${task.id}`, { method: 'DELETE' })
@@ -102,7 +105,7 @@ export function TasksContent({ initialTasks }: { initialTasks: TaskRowTask[] }) 
       refreshTasks()
     }
     toast('Task deleted', 'default')
-  }
+  }, [refreshTasks, toast])
 
   const statusCounts = useMemo(() => {
     const counts = { todo: 0, in_progress: 0, done: 0, all: tasks.length }
