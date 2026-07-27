@@ -1,30 +1,62 @@
+import { cache } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 
-export async function getOrCreateUser(providedUserId?: string) {
+/**
+ * Deduplicate user lookups within a single request.
+ * Without React.cache, layout + page + nested fetches can each hit Neon.
+ */
+export const getOrCreateUser = cache(async function getOrCreateUser(
+  providedUserId?: string
+) {
   const userId = providedUserId || (await auth()).userId;
   if (!userId) return null;
 
   const [existing] = await db
-    .select()
+    .select({
+      id: users.id,
+      clerkId: users.clerkId,
+      email: users.email,
+      name: users.name,
+      avatarUrl: users.avatarUrl,
+      createdAt: users.createdAt,
+      updatedAt: users.updatedAt,
+    })
     .from(users)
     .where(eq(users.clerkId, userId))
     .limit(1);
 
   if (existing) return existing;
 
-  const [newUser] = await db
-    .insert(users)
-    .values({
-      clerkId: userId,
-      email: `${userId}@placeholder.com`,
-    })
-    .returning();
-
-  return newUser;
-}
+  try {
+    const [newUser] = await db
+      .insert(users)
+      .values({
+        clerkId: userId,
+        email: `${userId}@placeholder.com`,
+      })
+      .returning();
+    return newUser;
+  } catch {
+    // Race: another request inserted the same clerkId
+    const [retry] = await db
+      .select({
+        id: users.id,
+        clerkId: users.clerkId,
+        email: users.email,
+        name: users.name,
+        avatarUrl: users.avatarUrl,
+        createdAt: users.createdAt,
+        updatedAt: users.updatedAt,
+      })
+      .from(users)
+      .where(eq(users.clerkId, userId))
+      .limit(1);
+    return retry ?? null;
+  }
+});
 
 export async function syncUserFromClerk(clerkUser: {
   id: string;

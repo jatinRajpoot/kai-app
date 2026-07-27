@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import * as ProgressPrimitive from "@radix-ui/react-progress"
-import { motion } from "framer-motion"
 import { cn } from "@/lib/utils"
 
 const Progress = React.forwardRef<
@@ -14,22 +13,18 @@ const Progress = React.forwardRef<
   <ProgressPrimitive.Root
     ref={ref}
     className={cn(
-      "relative h-2 w-full overflow-hidden rounded-full bg-gray-100",
+      "relative h-2 w-full overflow-hidden rounded-full bg-muted",
       className
     )}
     {...props}
   >
-    <ProgressPrimitive.Indicator asChild>
-      <motion.div
-        className={cn(
-          "h-full w-full rounded-full bg-black",
-          indicatorClassName
-        )}
-        initial={{ translateX: "-100%" }}
-        animate={{ translateX: `${-100 + (value || 0)}%` }}
-        transition={{ type: "spring", stiffness: 100, damping: 20 }}
-      />
-    </ProgressPrimitive.Indicator>
+    <ProgressPrimitive.Indicator
+      className={cn(
+        "h-full rounded-full bg-primary transition-transform duration-300 ease-out",
+        indicatorClassName
+      )}
+      style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
+    />
   </ProgressPrimitive.Root>
 ))
 Progress.displayName = ProgressPrimitive.Root.displayName

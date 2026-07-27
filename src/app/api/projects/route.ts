@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { projects, tasks } from '@/lib/db/schema'
 import { createProjectSchema } from '@/lib/validations/task'
-import { eq, desc, sql, getTableColumns } from 'drizzle-orm'
+import { eq, desc, sql } from 'drizzle-orm'
 import { getOrCreateUser } from '@/lib/user-sync'
 
 export const dynamic = "force-dynamic";
@@ -16,9 +16,16 @@ export async function GET() {
 
     const userProjects = await db
       .select({
-        ...getTableColumns(projects),
+        id: projects.id,
+        name: projects.name,
+        description: projects.description,
+        emoji: projects.emoji,
+        color: projects.color,
+        isPinned: projects.isPinned,
+        createdAt: projects.createdAt,
         taskCount: sql<number>`coalesce(count(${tasks.id}), 0)`.as('task_count'),
-        completedCount: sql<number>`coalesce(count(case when ${tasks.status} = 'done' then 1 end), 0)`.as('completed_count'),
+        // Alias matches client field name so consumers don't need remapping
+        completedTasks: sql<number>`coalesce(count(case when ${tasks.status} = 'done' then 1 end), 0)`.as('completed_tasks'),
       })
       .from(projects)
       .leftJoin(tasks, eq(projects.id, tasks.projectId))

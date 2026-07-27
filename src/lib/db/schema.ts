@@ -101,6 +101,8 @@ export const tasks = pgTable(
     index("tasks_project_id_idx").on(table.projectId),
     index("tasks_parent_id_idx").on(table.parentId),
     index("tasks_status_idx").on(table.status),
+    index("tasks_user_created_idx").on(table.userId, table.createdAt),
+    index("tasks_user_status_idx").on(table.userId, table.status),
   ]
 );
 

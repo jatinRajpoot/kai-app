@@ -5,7 +5,7 @@ import dynamic from "next/dynamic"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useUser, useClerk } from "@clerk/nextjs"
-import { motion, AnimatePresence } from "framer-motion"
+
 import {
   LayoutDashboard,
   FolderKanban,
@@ -200,33 +200,23 @@ export function ProtectedShell({
           {SidebarContent}
         </aside>
 
-        {/* Mobile Animated Drawer Sidebar */}
-        <AnimatePresence>
-          {mobileMenuOpen && (
-            <>
-              {/* Backdrop Overlay */}
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                onClick={() => setMobileMenuOpen(false)}
-                className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs md:hidden"
-              />
-
-              {/* Drawer Container */}
-              <motion.aside
-                initial={{ x: "-100%" }}
-                animate={{ x: 0 }}
-                exit={{ x: "-100%" }}
-                transition={{ type: "spring", stiffness: 350, damping: 30 }}
-                className="fixed inset-y-0 left-0 z-50 w-[280px] bg-sidebar border-r border-border shadow-2xl md:hidden"
-              >
-                {SidebarContent}
-              </motion.aside>
-            </>
+        {/* Mobile drawer — CSS transitions instead of Framer Motion on every layout render */}
+        {mobileMenuOpen && (
+          <div
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs md:hidden"
+            aria-hidden
+          />
+        )}
+        <aside
+          className={cn(
+            "fixed inset-y-0 left-0 z-50 w-[280px] bg-sidebar border-r border-border shadow-2xl md:hidden transition-transform duration-200 ease-out",
+            mobileMenuOpen ? "translate-x-0" : "-translate-x-full pointer-events-none"
           )}
-        </AnimatePresence>
+          aria-hidden={!mobileMenuOpen}
+        >
+          {SidebarContent}
+        </aside>
 
         {/* Main Content View */}
         <div className="flex flex-1 flex-col overflow-hidden w-full">

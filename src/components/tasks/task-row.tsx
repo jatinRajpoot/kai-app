@@ -1,6 +1,6 @@
 'use client'
 
-import { motion } from 'framer-motion'
+import { memo } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
@@ -41,15 +41,15 @@ function isOverdue(dateStr: string): boolean {
 function priorityBadgeClass(priority: TaskRowTask['priority']): string {
   switch (priority) {
     case 'urgent':
-      return 'bg-red-50 text-red-700 border-red-200'
+      return 'bg-red-50 text-red-700 border-red-200 dark:bg-red-500/10 dark:text-red-400 dark:border-red-500/30'
     case 'high':
-      return 'bg-orange-50 text-orange-700 border-orange-200'
+      return 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-500/10 dark:text-orange-400 dark:border-orange-500/30'
     case 'medium':
-      return 'bg-yellow-50 text-yellow-700 border-yellow-200'
+      return 'bg-yellow-50 text-yellow-700 border-yellow-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/30'
     case 'low':
-      return 'bg-blue-50 text-blue-700 border-blue-200'
+      return 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/10 dark:text-blue-400 dark:border-blue-500/30'
     default:
-      return 'bg-gray-50 text-gray-600 border-gray-200'
+      return 'bg-gray-50 text-gray-600 border-gray-200 dark:bg-muted dark:text-muted-foreground dark:border-border'
   }
 }
 
@@ -77,20 +77,20 @@ function statusBadgeVariant(status: TaskRowTask['status']) {
   }
 }
 
-export function TaskRow({ task, onToggleStatus, onEdit, onDelete }: TaskRowProps) {
+export const TaskRow = memo(function TaskRow({
+  task,
+  onToggleStatus,
+  onEdit,
+  onDelete,
+}: TaskRowProps) {
   const isDone = task.status === 'done'
-  const overdue = task.dueDate && !isDone && isOverdue(task.dueDate)
+  const overdue = Boolean(task.dueDate && !isDone && isOverdue(task.dueDate))
 
   return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, x: -20, transition: { duration: 0.2 } }}
-      transition={{ duration: 0.3, ease: [0.25, 0.46, 0.45, 0.94] }}
+    <div
       className={cn(
-        'group flex items-center gap-3 rounded-xl border border-gray-100 bg-white px-4 py-3 transition-all hover:shadow-sm',
-        isDone && 'bg-gray-50/50 opacity-60'
+        'group flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 transition-shadow hover:shadow-sm',
+        isDone && 'bg-muted/40 opacity-60'
       )}
     >
       <Checkbox
@@ -102,14 +102,14 @@ export function TaskRow({ task, onToggleStatus, onEdit, onDelete }: TaskRowProps
       <div className="flex-1 min-w-0">
         <p
           className={cn(
-            'truncate text-sm font-medium text-gray-900 transition-all',
-            isDone && 'text-gray-400 line-through'
+            'truncate text-sm font-medium text-foreground',
+            isDone && 'text-muted-foreground line-through'
           )}
         >
           {task.title}
         </p>
         {task.projectName && (
-          <p className="mt-0.5 text-xs text-gray-400">{task.projectName}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{task.projectName}</p>
         )}
       </div>
 
@@ -125,7 +125,7 @@ export function TaskRow({ task, onToggleStatus, onEdit, onDelete }: TaskRowProps
         <span
           className={cn(
             'shrink-0 text-xs',
-            overdue ? 'font-medium text-red-500' : 'text-gray-400'
+            overdue ? 'font-medium text-red-500' : 'text-muted-foreground'
           )}
         >
           {formatDate(task.dueDate)}
@@ -135,19 +135,19 @@ export function TaskRow({ task, onToggleStatus, onEdit, onDelete }: TaskRowProps
       <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
         <button
           onClick={() => onEdit(task)}
-          className="rounded-md p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
+          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           aria-label="Edit task"
         >
           <Pencil className="h-3.5 w-3.5" />
         </button>
         <button
           onClick={() => onDelete(task)}
-          className="rounded-md p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500"
+          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
           aria-label="Delete task"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
       </div>
-    </motion.div>
+    </div>
   )
-}
+})

@@ -2,7 +2,7 @@ import { auth } from "@clerk/nextjs/server"
 import { db } from "@/lib/db"
 import { tasks, projects } from "@/lib/db/schema"
 import { getOrCreateUser } from "@/lib/user-sync"
-import { eq, desc, getTableColumns } from "drizzle-orm"
+import { eq, desc } from "drizzle-orm"
 import { DashboardContent, type DashboardTask } from "./dashboard-content"
 
 function getGreeting(): string {
@@ -23,10 +23,20 @@ async function getDashboardTasksAndUser(userId: string): Promise<{
 
   const firstName = dbUser.name ? dbUser.name.split(" ")[0] : "there"
 
+  // Select only columns the dashboard UI needs — smaller payloads from Neon
   const rows = await db
     .select({
-      ...getTableColumns(tasks),
+      id: tasks.id,
+      title: tasks.title,
+      description: tasks.description,
+      status: tasks.status,
+      priority: tasks.priority,
+      dueDate: tasks.dueDate,
+      completedAt: tasks.completedAt,
+      projectId: tasks.projectId,
       projectName: projects.name,
+      createdAt: tasks.createdAt,
+      updatedAt: tasks.updatedAt,
     })
     .from(tasks)
     .leftJoin(projects, eq(tasks.projectId, projects.id))

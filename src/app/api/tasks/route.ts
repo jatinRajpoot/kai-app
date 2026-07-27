@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { tasks, taskLabels, projects } from '@/lib/db/schema'
 import { createTaskSchema } from '@/lib/validations/task'
-import { eq, desc, getTableColumns } from 'drizzle-orm'
+import { eq, desc } from 'drizzle-orm'
 import { getOrCreateUser } from '@/lib/user-sync'
 
 export const dynamic = "force-dynamic";
@@ -14,10 +14,20 @@ export async function GET() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    // Only columns consumers need — avoids shipping unused task fields over the wire
     const userTasks = await db
       .select({
-        ...getTableColumns(tasks),
+        id: tasks.id,
+        title: tasks.title,
+        description: tasks.description,
+        status: tasks.status,
+        priority: tasks.priority,
+        dueDate: tasks.dueDate,
+        completedAt: tasks.completedAt,
+        projectId: tasks.projectId,
         projectName: projects.name,
+        createdAt: tasks.createdAt,
+        updatedAt: tasks.updatedAt,
       })
       .from(tasks)
       .leftJoin(projects, eq(tasks.projectId, projects.id))

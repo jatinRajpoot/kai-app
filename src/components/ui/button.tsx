@@ -3,12 +3,11 @@
 import * as React from "react"
 import { Slot } from "@radix-ui/react-slot"
 import { cva, type VariantProps } from "class-variance-authority"
-import { motion, type HTMLMotionProps } from "framer-motion"
 import { Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-button,14px)] text-sm font-semibold tracking-tight transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 shadow-xs active:shadow-none cursor-pointer select-none",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-button,14px)] text-sm font-semibold tracking-tight transition-[background-color,border-color,color,opacity,box-shadow,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 shadow-xs active:shadow-none cursor-pointer select-none hover:scale-[1.02] active:scale-[0.97]",
   {
     variants: {
       variant: {
@@ -22,7 +21,7 @@ const buttonVariants = cva(
           "bg-muted text-foreground hover:bg-accent hover:text-accent-foreground dark:bg-muted/80",
         ghost:
           "hover:bg-accent hover:text-accent-foreground text-foreground shadow-none",
-        link: "text-primary underline-offset-4 hover:underline shadow-none",
+        link: "text-primary underline-offset-4 hover:underline shadow-none hover:scale-100 active:scale-100",
       },
       size: {
         sm: "h-8 px-3 text-xs gap-1.5",
@@ -59,19 +58,16 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     }
 
     return (
-      <motion.button
-        {...(props as HTMLMotionProps<"button">)}
+      <button
+        {...props}
         type={type}
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
         disabled={disabled || loading}
-        whileHover={disabled || loading ? undefined : { scale: 1.02, y: -0.5 }}
-        whileTap={disabled || loading ? undefined : { scale: 0.97, y: 0 }}
-        transition={{ type: "spring", stiffness: 450, damping: 20 }}
       >
         {loading && <Loader2 className="animate-spin" />}
         {children}
-      </motion.button>
+      </button>
     )
   }
 )
