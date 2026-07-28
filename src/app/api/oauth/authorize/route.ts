@@ -14,14 +14,19 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Missing redirect_uri parameter" }, { status: 400 });
   }
 
+  // Derive public base URL correctly behind reverse proxies (Cloud Run / Vercel / Nginx)
+  const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || "kai-app-42733239266.asia-south2.run.app";
+  const proto = request.headers.get("x-forwarded-proto") || "https";
+  const publicBaseUrl = `${proto}://${host}`.replace(/^(http|https):\/\/0\.0\.0\.0(:\d+)?/, "https://kai-app-42733239266.asia-south2.run.app");
+
   // Check user authentication status via Clerk
   const session = await auth();
   const userId = session?.userId;
 
   if (!userId) {
-    // Redirect unauthenticated user to sign in page
-    const signInUrl = new URL("/sign-in", request.url);
-    signInUrl.searchParams.set("redirect_url", request.url);
+    // Construct clean public sign-in redirect URL
+    const fullCurrentUrl = `${publicBaseUrl}${request.nextUrl.pathname}${request.nextUrl.search}`;
+    const signInUrl = `${publicBaseUrl}/sign-in?redirect_url=${encodeURIComponent(fullCurrentUrl)}`;
     return NextResponse.redirect(signInUrl);
   }
 
@@ -34,5 +39,5 @@ export async function GET(request: NextRequest) {
   callbackUrl.searchParams.set("code", code);
   if (state) callbackUrl.searchParams.set("state", state);
 
-  return NextResponse.redirect(callbackUrl);
+  return NextResponse.redirect(callbackUrl.toString());
 }
