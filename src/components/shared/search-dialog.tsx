@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 import { Command as CommandPrimitive } from "cmdk"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useNavigationStatus } from "@/components/shared/navigation-status"
 
 interface SearchDialogProps {
   open: boolean
@@ -84,14 +85,21 @@ function SearchDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =
     (p) => p.name.toLowerCase().includes(query.toLowerCase())
   )
 
+  const { startNavigation } = useNavigationStatus()
+
   const handleSelect = (value: string) => {
     onOpenChange(false)
+    let target = ""
     if (value.startsWith("project-")) {
-      router.push(`/projects/${value.replace("project-", "")}`)
+      target = `/projects/${value.replace("project-", "")}`
     } else if (value.startsWith("task-")) {
-      router.push(`/tasks/${value.replace("task-", "")}`)
+      target = `/tasks/${value.replace("task-", "")}`
     } else if (value.startsWith("nav-")) {
-      router.push(`/${value.replace("nav-", "")}`)
+      target = `/${value.replace("nav-", "")}`
+    }
+    if (target) {
+      startNavigation(target)
+      router.push(target)
     }
   }
 

@@ -39,6 +39,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useTheme } from "@/components/theme-provider"
+import { useNavigationStatus } from "@/components/shared/navigation-status"
 
 // Defer non-critical chrome so they don't compete with LCP
 const NotificationPanel = dynamic(
@@ -87,6 +88,7 @@ export function ProtectedShell({
   const { user } = useUser()
   const { signOut, openUserProfile } = useClerk()
   const { mode, setMode } = useTheme()
+  const { startNavigation } = useNavigationStatus()
 
   const [notificationOpen, setNotificationOpen] = React.useState(false)
   const [searchOpen, setSearchOpen] = React.useState(false)
@@ -312,11 +314,11 @@ export function ProtectedShell({
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => router.push("/settings")}>
+                  <DropdownMenuItem onClick={() => { startNavigation("/settings"); router.push("/settings"); }}>
                     <User className="mr-2 h-4 w-4 text-primary" />
                     <span>Account Profile</span>
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => router.push("/settings")}>
+                  <DropdownMenuItem onClick={() => { startNavigation("/settings"); router.push("/settings"); }}>
                     <Palette className="mr-2 h-4 w-4 text-primary" />
                     <span>Theme & Colors</span>
                   </DropdownMenuItem>

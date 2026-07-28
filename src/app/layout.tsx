@@ -3,6 +3,10 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
 import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/components/theme-provider";
+import {
+  NavigationStatusProvider,
+  NavigationStatusBar,
+} from "@/components/shared/navigation-status";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -34,7 +38,12 @@ export default function RootLayout({
       <body className="min-h-screen bg-background text-foreground transition-colors duration-200">
         <ClerkProvider>
           <ThemeProvider>
-            <ToastProvider>{children}</ToastProvider>
+            <ToastProvider>
+              <NavigationStatusProvider>
+                <NavigationStatusBar />
+                {children}
+              </NavigationStatusProvider>
+            </ToastProvider>
           </ThemeProvider>
         </ClerkProvider>
       </body>
