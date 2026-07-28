@@ -2,19 +2,23 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { tasks, taskLabels, projects } from '@/lib/db/schema'
 import { createTaskSchema } from '@/lib/validations/task'
-import { eq, desc } from 'drizzle-orm'
-import { getOrCreateUser } from '@/lib/user-sync'
+import { eq, desc, and } from 'drizzle-orm'
+import { getAuthenticatedApiUser } from '@/lib/auth-api'
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const dbUser = await getOrCreateUser()
+    const dbUser = await getAuthenticatedApiUser(request)
     if (!dbUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    // Only columns consumers need — avoids shipping unused task fields over the wire
+    const { searchParams } = new URL(request.url)
+    const statusFilter = searchParams.get('status')
+    const priorityFilter = searchParams.get('priority')
+    const projectIdFilter = searchParams.get('projectId')
+
     const userTasks = await db
       .select({
         id: tasks.id,
@@ -23,6 +27,7 @@ export async function GET() {
         status: tasks.status,
         priority: tasks.priority,
         dueDate: tasks.dueDate,
+        dueTime: tasks.dueTime,
         completedAt: tasks.completedAt,
         projectId: tasks.projectId,
         projectName: projects.name,
@@ -31,7 +36,14 @@ export async function GET() {
       })
       .from(tasks)
       .leftJoin(projects, eq(tasks.projectId, projects.id))
-      .where(eq(tasks.userId, dbUser.id))
+      .where(
+        and(
+          eq(tasks.userId, dbUser.id),
+          statusFilter ? eq(tasks.status, statusFilter as any) : undefined,
+          priorityFilter ? eq(tasks.priority, priorityFilter as any) : undefined,
+          projectIdFilter ? eq(tasks.projectId, projectIdFilter) : undefined
+        )
+      )
       .orderBy(desc(tasks.createdAt))
 
     return NextResponse.json(userTasks)
@@ -43,7 +55,7 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    const dbUser = await getOrCreateUser()
+    const dbUser = await getAuthenticatedApiUser(request)
     if (!dbUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }

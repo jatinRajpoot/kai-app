@@ -3,14 +3,14 @@ import { db } from '@/lib/db'
 import { tasks, taskLabels } from '@/lib/db/schema'
 import { updateTaskSchema } from '@/lib/validations/task'
 import { eq, and } from 'drizzle-orm'
-import { getOrCreateUser } from '@/lib/user-sync'
+import { getAuthenticatedApiUser } from '@/lib/auth-api'
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ taskId: string }> }
 ) {
   try {
-    const dbUser = await getOrCreateUser()
+    const dbUser = await getAuthenticatedApiUser(request)
     if (!dbUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -39,7 +39,7 @@ export async function PATCH(
   { params }: { params: Promise<{ taskId: string }> }
 ) {
   try {
-    const dbUser = await getOrCreateUser()
+    const dbUser = await getAuthenticatedApiUser(request)
     if (!dbUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -122,11 +122,11 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ taskId: string }> }
 ) {
   try {
-    const dbUser = await getOrCreateUser()
+    const dbUser = await getAuthenticatedApiUser(request)
     if (!dbUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }

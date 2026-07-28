@@ -3,13 +3,13 @@ import { db } from '@/lib/db'
 import { projects, tasks } from '@/lib/db/schema'
 import { createProjectSchema } from '@/lib/validations/task'
 import { eq, desc, sql } from 'drizzle-orm'
-import { getOrCreateUser } from '@/lib/user-sync'
+import { getAuthenticatedApiUser } from '@/lib/auth-api'
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const dbUser = await getOrCreateUser()
+    const dbUser = await getAuthenticatedApiUser(request)
     if (!dbUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -24,7 +24,6 @@ export async function GET() {
         isPinned: projects.isPinned,
         createdAt: projects.createdAt,
         taskCount: sql<number>`coalesce(count(${tasks.id}), 0)`.as('task_count'),
-        // Alias matches client field name so consumers don't need remapping
         completedTasks: sql<number>`coalesce(count(case when ${tasks.status} = 'done' then 1 end), 0)`.as('completed_tasks'),
       })
       .from(projects)
@@ -42,7 +41,7 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    const dbUser = await getOrCreateUser()
+    const dbUser = await getAuthenticatedApiUser(request)
     if (!dbUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
