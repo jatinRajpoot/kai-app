@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedApiUser } from "@/lib/auth-api";
 import { db } from "@/lib/db";
-import { tasks, projects, taskLabels } from "@/lib/db/schema";
+import { tasks, projects } from "@/lib/db/schema";
 import { eq, and, desc, sql } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
@@ -105,15 +105,6 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const user = await getAuthenticatedApiUser(request);
-
-  if (!user) {
-    return NextResponse.json(
-      { jsonrpc: "2.0", error: { code: -32001, message: "Unauthorized: Invalid or missing Clerk OAuth Bearer Token" }, id: null },
-      { status: 401 }
-    );
-  }
-
   let body: any;
   try {
     body = await request.json();
@@ -124,13 +115,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { method, params, id } = body;
+  const { method, params, id } = body || {};
 
-  // Handle MCP Protocol requests
-  if (method === "initialize") {
+  // Handle MCP Protocol requests during initialization & discovery without requiring auth
+  if (method === "initialize" || !method) {
     return NextResponse.json({
       jsonrpc: "2.0",
-      id,
+      id: id ?? 1,
       result: {
         protocolVersion: "2024-11-05",
         capabilities: { tools: {} },
@@ -142,9 +133,18 @@ export async function POST(request: NextRequest) {
   if (method === "tools/list") {
     return NextResponse.json({
       jsonrpc: "2.0",
-      id,
+      id: id ?? 1,
       result: { tools: MCP_TOOLS },
     });
+  }
+
+  // Enforce authentication for tools/call execution
+  const user = await getAuthenticatedApiUser(request);
+  if (!user) {
+    return NextResponse.json(
+      { jsonrpc: "2.0", error: { code: -32001, message: "Unauthorized: Please log in via OAuth" }, id: id ?? 1 },
+      { status: 401 }
+    );
   }
 
   if (method === "tools/call") {
@@ -179,7 +179,7 @@ export async function POST(request: NextRequest) {
 
         return NextResponse.json({
           jsonrpc: "2.0",
-          id,
+          id: id ?? 1,
           result: { content: [{ type: "text", text: JSON.stringify(userTasks, null, 2) }] },
         });
       }
@@ -201,7 +201,7 @@ export async function POST(request: NextRequest) {
 
         return NextResponse.json({
           jsonrpc: "2.0",
-          id,
+          id: id ?? 1,
           result: { content: [{ type: "text", text: JSON.stringify(newTask, null, 2) }] },
         });
       }
@@ -228,14 +228,14 @@ export async function POST(request: NextRequest) {
         if (!updatedTask) {
           return NextResponse.json({
             jsonrpc: "2.0",
-            id,
+            id: id ?? 1,
             error: { code: -32602, message: "Task not found or access denied" },
           });
         }
 
         return NextResponse.json({
           jsonrpc: "2.0",
-          id,
+          id: id ?? 1,
           result: { content: [{ type: "text", text: JSON.stringify(updatedTask, null, 2) }] },
         });
       }
@@ -248,7 +248,7 @@ export async function POST(request: NextRequest) {
 
         return NextResponse.json({
           jsonrpc: "2.0",
-          id,
+          id: id ?? 1,
           result: { content: [{ type: "text", text: JSON.stringify({ success: !!deleted, taskId: args.taskId }) }] },
         });
       }
@@ -272,7 +272,7 @@ export async function POST(request: NextRequest) {
 
         return NextResponse.json({
           jsonrpc: "2.0",
-          id,
+          id: id ?? 1,
           result: { content: [{ type: "text", text: JSON.stringify(userProjects, null, 2) }] },
         });
       }
@@ -291,7 +291,7 @@ export async function POST(request: NextRequest) {
 
         return NextResponse.json({
           jsonrpc: "2.0",
-          id,
+          id: id ?? 1,
           result: { content: [{ type: "text", text: JSON.stringify(newProject, null, 2) }] },
         });
       }
@@ -314,7 +314,7 @@ export async function POST(request: NextRequest) {
 
         return NextResponse.json({
           jsonrpc: "2.0",
-          id,
+          id: id ?? 1,
           result: {
             content: [{
               type: "text",
@@ -326,13 +326,13 @@ export async function POST(request: NextRequest) {
 
       return NextResponse.json({
         jsonrpc: "2.0",
-        id,
+        id: id ?? 1,
         error: { code: -32601, message: `Method or tool '${name}' not found` },
       });
     } catch (err: any) {
       return NextResponse.json({
         jsonrpc: "2.0",
-        id,
+        id: id ?? 1,
         error: { code: -32603, message: err?.message || "Internal tool execution error" },
       });
     }
@@ -340,7 +340,7 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     jsonrpc: "2.0",
-    id,
+    id: id ?? 1,
     error: { code: -32601, message: `Unsupported method '${method}'` },
   });
 }
