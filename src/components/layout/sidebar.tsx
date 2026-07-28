@@ -8,7 +8,6 @@ import {
   CheckSquare,
   FolderKanban,
   Calendar,
-  Timer,
   BarChart3,
   Settings,
   ChevronLeft,
@@ -22,7 +21,6 @@ const navItems = [
   { href: "/tasks", label: "Tasks", icon: CheckSquare },
   { href: "/projects", label: "Projects", icon: FolderKanban },
   { href: "/calendar", label: "Calendar", icon: Calendar },
-  { href: "/focus", label: "Focus", icon: Timer },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
 ];
 

@@ -97,7 +97,6 @@ const defaultNotifications: NotificationPref[] = [
   { id: "task_completed", label: "Task completed", description: "When a task you created is completed", enabled: true },
   { id: "comments", label: "Comments", description: "When someone comments on your tasks", enabled: true },
   { id: "due_dates", label: "Due dates", description: "Reminders for upcoming due dates", enabled: true },
-  { id: "focus_reminders", label: "Focus reminders", description: "Daily reminders to start a focus session", enabled: false },
   { id: "weekly_report", label: "Weekly report", description: "Summary of your weekly productivity", enabled: true },
 ]
 

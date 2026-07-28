@@ -4,7 +4,6 @@ import * as React from "react"
 import { motion } from "framer-motion"
 import {
   CheckCircle2,
-  Clock,
   Target,
   Flame,
   ArrowUpRight,
@@ -161,7 +160,7 @@ export function AnalyticsContent({
   const summaryStats = [
     { label: "Total Tasks", value: totalTasks, change: `${completedTasks} completed`, trend: "up" as const, icon: <CheckCircle2 className="h-5 w-5" /> },
     { label: "Completion Rate", value: completionRate, suffix: "%", change: completionRate > 50 ? "On track" : "Needs work", trend: completionRate > 50 ? "up" as const : "down" as const, icon: <Target className="h-5 w-5" /> },
-    { label: "Focus Sessions", value: 0, change: "None yet", trend: "up" as const, icon: <Clock className="h-5 w-5" /> },
+    { label: "Activity Rate", value: completionRate > 0 ? 100 : 0, suffix: "%", change: "Based on tasks", trend: "up" as const, icon: <Activity className="h-5 w-5" /> },
     { label: "Active Tasks", value: totalTasks - completedTasks, change: `${completedTasks} done`, trend: "up" as const, icon: <Flame className="h-5 w-5" /> },
   ]
 

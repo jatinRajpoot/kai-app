@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { Bell, CheckCheck, MessageSquare, Calendar, Target, AlertCircle } from "lucide-react"
+import { Bell, CheckCheck, MessageSquare, Calendar, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
@@ -14,14 +14,13 @@ interface Notification {
   description: string
   time: string
   read: boolean
-  type: "task" | "comment" | "calendar" | "focus" | "system"
+  type: "task" | "comment" | "calendar" | "system"
 }
 
 const typeIcons: Record<Notification["type"], React.ReactNode> = {
   task: <AlertCircle className="h-4 w-4 text-orange-500" />,
   comment: <MessageSquare className="h-4 w-4 text-blue-500" />,
   calendar: <Calendar className="h-4 w-4 text-purple-500" />,
-  focus: <Target className="h-4 w-4 text-green-500" />,
   system: <Bell className="h-4 w-4 text-gray-500" />,
 }
 

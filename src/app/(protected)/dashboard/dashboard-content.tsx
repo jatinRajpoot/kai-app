@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Timer,
   Plus,
-  Play,
   Calendar,
   AlertTriangle,
   ArrowRight,
@@ -329,15 +328,6 @@ export function DashboardContent({
           <Button onClick={() => setCreateOpen(true)} size="sm" className="sm:text-sm">
             <Plus className="h-4 w-4" />
             Add Task
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="sm:text-sm"
-            onClick={() => toast("Focus session started!", "success")}
-          >
-            <Play className="h-4 w-4" />
-            Start Focus
           </Button>
           <Button variant="outline" size="sm" className="sm:text-sm">
             <Calendar className="h-4 w-4" />

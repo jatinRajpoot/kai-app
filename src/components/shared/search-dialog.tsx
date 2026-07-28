@@ -10,7 +10,6 @@ import {
   Calendar,
   Settings,
   BarChart3,
-  Timer,
   ArrowRight,
 } from "lucide-react"
 import { Command as CommandPrimitive } from "cmdk"
@@ -196,15 +195,6 @@ function SearchDialogContent({ onOpenChange }: { onOpenChange: (open: boolean) =
                   >
                     <Calendar className="h-4 w-4 text-gray-400" />
                     <span className="text-gray-900">Open Calendar</span>
-                    <ArrowRight className="ml-auto h-3.5 w-3.5 text-gray-300" />
-                  </CommandPrimitive.Item>
-                  <CommandPrimitive.Item
-                    value="nav-focus"
-                    onSelect={handleSelect}
-                    className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm outline-none data-[selected=true]:bg-gray-100"
-                  >
-                    <Timer className="h-4 w-4 text-gray-400" />
-                    <span className="text-gray-900">Start Focus Session</span>
                     <ArrowRight className="ml-auto h-3.5 w-3.5 text-gray-300" />
                   </CommandPrimitive.Item>
                   <CommandPrimitive.Item

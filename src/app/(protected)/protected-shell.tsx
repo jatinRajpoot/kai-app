@@ -10,7 +10,6 @@ import {
   LayoutDashboard,
   FolderKanban,
   Calendar,
-  Timer,
   BarChart3,
   Settings,
   Bell,
@@ -60,7 +59,6 @@ const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/projects", label: "Projects", icon: FolderKanban },
   { href: "/calendar", label: "Calendar", icon: Calendar },
-  { href: "/focus", label: "Focus", icon: Timer },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
 ]
 

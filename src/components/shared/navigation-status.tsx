@@ -32,7 +32,6 @@ const ROUTE_LABELS: Record<string, string> = {
   "/projects": "Projects",
   "/tasks": "Tasks",
   "/calendar": "Calendar",
-  "/focus": "Focus",
   "/analytics": "Analytics",
   "/settings": "Settings",
 }

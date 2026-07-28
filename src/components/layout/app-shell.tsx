@@ -10,7 +10,6 @@ const pageTitles: Record<string, string> = {
   "/tasks": "Tasks",
   "/projects": "Projects",
   "/calendar": "Calendar",
-  "/focus": "Focus",
   "/analytics": "Analytics",
   "/settings": "Settings",
 };
