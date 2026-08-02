@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
 import { getAuthenticatedApiUser } from "@/lib/auth-api";
 import { db } from "@/lib/db";
 import { tasks } from "@/lib/db/schema";
@@ -6,9 +6,9 @@ import { eq, sql } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    const user = await getAuthenticatedApiUser(request);
+    const user = await getAuthenticatedApiUser();
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

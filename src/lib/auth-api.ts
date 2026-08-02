@@ -1,57 +1,21 @@
-import { NextRequest } from "next/server";
-import { auth, verifyToken } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
 import { cache } from "react";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 
 /**
- * High-performance, low-latency user resolution for API & MCP requests.
+ * Resolves the authenticated user for API requests via Clerk session cookies.
  * Uses React.cache to deduplicate lookups per request execution context.
  */
-export const getAuthenticatedApiUser = cache(async function getAuthenticatedApiUser(
-  request?: NextRequest
-) {
+export const getAuthenticatedApiUser = cache(async function getAuthenticatedApiUser() {
   let clerkId: string | null = null;
 
-  // 1. Try Bearer token from HTTP Authorization header (ChatGPT / MCP requests)
-  if (request) {
-    const authHeader = request.headers.get("authorization");
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      const token = authHeader.substring(7).trim();
-      if (token) {
-        try {
-          // Verify token using Clerk verifyToken standalone function
-          const verified = await verifyToken(token, {
-            secretKey: process.env.CLERK_SECRET_KEY,
-          });
-          clerkId = verified.sub || null;
-        } catch {
-          // Fallback: decode JWT payload if custom formatted token
-          try {
-            const parts = token.split(".");
-            if (parts.length === 3) {
-              const payload = JSON.parse(
-                Buffer.from(parts[1], "base64url").toString("utf-8")
-              );
-              clerkId = payload.sub || payload.clerk_id || payload.userId || null;
-            }
-          } catch {
-            clerkId = null;
-          }
-        }
-      }
-    }
-  }
-
-  // 2. Fallback to standard Clerk session cookies if no Bearer header matched
-  if (!clerkId) {
-    try {
-      const session = await auth();
-      clerkId = session?.userId || null;
-    } catch {
-      clerkId = null;
-    }
+  try {
+    const session = await auth();
+    clerkId = session?.userId || null;
+  } catch {
+    clerkId = null;
   }
 
   if (!clerkId) return null;

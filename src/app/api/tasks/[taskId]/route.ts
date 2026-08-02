@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+﻿import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { tasks, taskLabels } from '@/lib/db/schema'
 import { updateTaskSchema } from '@/lib/validations/task'
@@ -12,7 +12,7 @@ export async function GET(
   { params }: { params: Promise<{ taskId: string }> }
 ) {
   try {
-    const dbUser = await getAuthenticatedApiUser(request)
+    const dbUser = await getAuthenticatedApiUser()
     if (!dbUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -41,7 +41,7 @@ export async function PATCH(
   { params }: { params: Promise<{ taskId: string }> }
 ) {
   try {
-    const dbUser = await getAuthenticatedApiUser(request)
+    const dbUser = await getAuthenticatedApiUser()
     if (!dbUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -131,7 +131,7 @@ export async function DELETE(
   { params }: { params: Promise<{ taskId: string }> }
 ) {
   try {
-    const dbUser = await getAuthenticatedApiUser(request)
+    const dbUser = await getAuthenticatedApiUser()
     if (!dbUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }

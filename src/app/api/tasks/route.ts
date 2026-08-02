@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+﻿import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { tasks, taskLabels, projects } from '@/lib/db/schema'
 import { createTaskSchema } from '@/lib/validations/task'
@@ -14,7 +14,7 @@ const MAX_LIMIT = 200;
 
 export async function GET(request: NextRequest) {
   try {
-    const dbUser = await getAuthenticatedApiUser(request)
+    const dbUser = await getAuthenticatedApiUser()
     if (!dbUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
       ? Math.min(requestedLimit, MAX_LIMIT)
       : DEFAULT_LIMIT
 
-    // Only columns consumers need — avoids shipping unused task fields over the wire
+    // Only columns consumers need â€” avoids shipping unused task fields over the wire
     const userTasks = await db
       .select({
         id: tasks.id,
@@ -84,7 +84,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const dbUser = await getAuthenticatedApiUser(request)
+    const dbUser = await getAuthenticatedApiUser()
     if (!dbUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
