@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import { createPortal } from "react-dom"
-import { motion, AnimatePresence } from "framer-motion"
 import { X, CheckCircle2, AlertCircle, AlertTriangle } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -35,6 +34,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = React.useState(false)
 
   React.useEffect(() => {
+    // Portals can only mount after hydration.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true)
   }, [])
 
@@ -57,11 +58,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {mounted &&
         createPortal(
           <div className="pointer-events-none fixed bottom-0 right-0 z-[9999] flex flex-col gap-2 p-6">
-            <AnimatePresence>
-              {toasts.map((t) => (
-                <ToastItem key={t.id} toast={t} onDismiss={dismiss} />
-              ))}
-            </AnimatePresence>
+            {toasts.map((t) => (
+              <ToastItem key={t.id} toast={t} onDismiss={dismiss} />
+            ))}
           </div>,
           document.body
         )}
@@ -109,17 +108,11 @@ function ToastItem({
   const config = variantConfig[toast.variant]
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20, scale: 0.96 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: 10, scale: 0.96 }}
-      transition={{ type: "spring", stiffness: 400, damping: 28 }}
-      className={cn(
-        "pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-xl px-4 py-3 shadow-lg backdrop-blur-sm",
-        config.className,
-        config.borderClass
-      )}
-    >
+    <div className={cn(
+      "pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-xl px-4 py-3 shadow-lg backdrop-blur-sm animate-kai-toast-in",
+      config.className,
+      config.borderClass
+    )}>
       {config.icon}
       <p className="flex-1 text-sm font-medium">{toast.message}</p>
       <button
@@ -128,6 +121,6 @@ function ToastItem({
       >
         <X className="h-3.5 w-3.5" />
       </button>
-    </motion.div>
+    </div>
   )
 }

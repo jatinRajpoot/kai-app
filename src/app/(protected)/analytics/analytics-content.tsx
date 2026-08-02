@@ -85,7 +85,7 @@ export function AnalyticsContent({
 
       const totalOnDay = tasks.filter((t) => {
         const created = new Date(t.createdAt)
-        const due = t.dueDate ? new Date(t.dueDate) : null
+        const due = t.dueDate ? new Date(`${t.dueDate}T00:00:00Z`) : null
         const ref = now
         const dayStart = new Date(ref)
         dayStart.setDate(ref.getDate() - dayOfWeek + i)
@@ -157,11 +157,15 @@ export function AnalyticsContent({
     return months
   }, [heatmapData])
 
+  const activeTasks = totalTasks - completedTasks
+  const inProgressCount = tasks.filter((t) => t.status === "in_progress").length
+  const activityRate = activeTasks > 0 ? Math.round((inProgressCount / activeTasks) * 100) : 0
+
   const summaryStats = [
     { label: "Total Tasks", value: totalTasks, change: `${completedTasks} completed`, trend: "up" as const, icon: <CheckCircle2 className="h-5 w-5" /> },
     { label: "Completion Rate", value: completionRate, suffix: "%", change: completionRate > 50 ? "On track" : "Needs work", trend: completionRate > 50 ? "up" as const : "down" as const, icon: <Target className="h-5 w-5" /> },
-    { label: "Activity Rate", value: completionRate > 0 ? 100 : 0, suffix: "%", change: "Based on tasks", trend: "up" as const, icon: <Activity className="h-5 w-5" /> },
-    { label: "Active Tasks", value: totalTasks - completedTasks, change: `${completedTasks} done`, trend: "up" as const, icon: <Flame className="h-5 w-5" /> },
+    { label: "Activity Rate", value: activityRate, suffix: "%", change: `${inProgressCount} in progress`, trend: "up" as const, icon: <Activity className="h-5 w-5" /> },
+    { label: "Active Tasks", value: activeTasks, change: `${completedTasks} done`, trend: "up" as const, icon: <Flame className="h-5 w-5" /> },
   ]
 
   if (totalTasks === 0) {

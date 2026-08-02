@@ -4,6 +4,8 @@ import { tasks, taskLabels } from '@/lib/db/schema'
 import { updateTaskSchema } from '@/lib/validations/task'
 import { eq, and } from 'drizzle-orm'
 import { getAuthenticatedApiUser } from '@/lib/auth-api'
+import { toDueDate, fromDueDate } from '@/lib/date'
+import { jsonResponse } from '@/lib/http'
 
 export async function GET(
   request: NextRequest,
@@ -27,7 +29,7 @@ export async function GET(
       return NextResponse.json({ error: 'Task not found' }, { status: 404 })
     }
 
-    return NextResponse.json(task)
+    return jsonResponse({ ...task, dueDate: fromDueDate(task.dueDate) })
   } catch (error) {
     console.error('GET /api/tasks/[taskId] error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
@@ -84,7 +86,7 @@ export async function PATCH(
     }
     if (taskUpdates.priority !== undefined) updatePayload.priority = taskUpdates.priority
     if (taskUpdates.dueDate !== undefined) {
-      updatePayload.dueDate = taskUpdates.dueDate ? new Date(taskUpdates.dueDate) : null
+      updatePayload.dueDate = toDueDate(taskUpdates.dueDate)
     }
     if (taskUpdates.dueTime !== undefined) updatePayload.dueTime = taskUpdates.dueTime
     if (taskUpdates.estimatedMinutes !== undefined) updatePayload.estimatedMinutes = taskUpdates.estimatedMinutes
@@ -103,18 +105,21 @@ export async function PATCH(
       .returning()
 
     if (labelIds !== undefined) {
-      await db.delete(taskLabels).where(eq(taskLabels.taskId, taskId))
-      if (labelIds.length > 0) {
-        await db.insert(taskLabels).values(
-          labelIds.map((labelId) => ({
-            taskId,
-            labelId,
-          }))
-        )
-      }
+      // Replace labels atomically in a single transaction (one round-trip)
+      await db.transaction(async (tx) => {
+        await tx.delete(taskLabels).where(eq(taskLabels.taskId, taskId))
+        if (labelIds.length > 0) {
+          await tx.insert(taskLabels).values(
+            labelIds.map((labelId) => ({
+              taskId,
+              labelId,
+            }))
+          )
+        }
+      })
     }
 
-    return NextResponse.json(updatedTask)
+    return NextResponse.json({ ...updatedTask, dueDate: fromDueDate(updatedTask.dueDate) })
   } catch (error) {
     console.error('PATCH /api/tasks/[taskId] error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

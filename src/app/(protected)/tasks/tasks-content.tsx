@@ -14,11 +14,21 @@ import {
 } from '@/components/ui/select'
 import { EmptyState } from '@/components/ui/empty-state'
 import { TaskRow, type TaskRowTask } from '@/components/tasks/task-row'
-import { CreateTaskDialog } from '@/components/tasks/create-task-dialog'
-import { TaskDetailPanel } from '@/components/tasks/task-detail-panel'
 import { useToast } from '@/components/ui/toast'
+import dynamic from 'next/dynamic'
 
-type StatusFilter = 'all' | 'todo' | 'in_progress' | 'done'
+// Heavy form/validation (zod + react-hook-form) and the slide-in detail panel
+// only load on demand, mirroring the dashboard's code-splitting.
+const CreateTaskDialog = dynamic(
+  () => import('@/components/tasks/create-task-dialog').then((m) => m.CreateTaskDialog),
+  { ssr: false }
+)
+const TaskDetailPanel = dynamic(
+  () => import('@/components/tasks/task-detail-panel').then((m) => m.TaskDetailPanel),
+  { ssr: false }
+)
+
+type StatusFilter = 'all' | 'todo' | 'in_progress' | 'done' | 'cancelled'
 type PriorityFilter = 'all' | 'urgent' | 'high' | 'medium' | 'low' | 'none'
 
 function mapApiTask(t: Record<string, unknown>): TaskRowTask {
@@ -34,6 +44,8 @@ function mapApiTask(t: Record<string, unknown>): TaskRowTask {
 
 export function TasksContent({ initialTasks }: { initialTasks: TaskRowTask[] }) {
   const [tasks, setTasks] = useState<TaskRowTask[]>(initialTasks)
+  const [nextCursor, setNextCursor] = useState<string | null>(null)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>('all')
   const [search, setSearch] = useState('')
@@ -45,20 +57,46 @@ export function TasksContent({ initialTasks }: { initialTasks: TaskRowTask[] }) 
     fetch('/api/tasks')
       .then((r) => r.json())
       .then((data) => {
-        if (Array.isArray(data)) {
-          setTasks(data.map(mapApiTask))
+        if (Array.isArray(data?.tasks)) {
+          setTasks(data.tasks.map(mapApiTask))
+          setNextCursor(data.nextCursor ?? null)
         }
       })
       .catch(() => {})
   }, [])
 
+  const loadMore = useCallback(async () => {
+    if (!nextCursor || loadingMore) return
+    setLoadingMore(true)
+    try {
+      const res = await fetch(`/api/tasks?cursor=${encodeURIComponent(nextCursor)}`)
+      const data = await res.json()
+      if (Array.isArray(data?.tasks)) {
+        setTasks((prev) => [...prev, ...data.tasks.map(mapApiTask)])
+        setNextCursor(data.nextCursor ?? null)
+      }
+    } catch {
+      // keep existing list; user can retry
+    } finally {
+      setLoadingMore(false)
+    }
+  }, [nextCursor, loadingMore])
+
   useEffect(() => {
+    // Sync server-rendered initial data into locally-mutable list state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setTasks(initialTasks)
+    setNextCursor(null)
   }, [initialTasks])
 
   useEffect(() => {
+    const newTaskHandler = () => setCreateOpen(true)
+    window.addEventListener("kai:new-task", newTaskHandler)
     window.addEventListener('task-created', refreshTasks)
-    return () => window.removeEventListener('task-created', refreshTasks)
+    return () => {
+      window.removeEventListener('kai:new-task', newTaskHandler)
+      window.removeEventListener('task-created', refreshTasks)
+    }
   }, [refreshTasks])
 
   const filteredTasks = useMemo(() => {
@@ -77,17 +115,19 @@ export function TasksContent({ initialTasks }: { initialTasks: TaskRowTask[] }) 
       prev.map((t) => (t.id === task.id ? { ...t, status: newStatus } : t))
     )
     try {
-      await fetch(`/api/tasks/${task.id}`, {
+      const res = await fetch(`/api/tasks/${task.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus }),
       })
+      if (!res.ok) throw new Error('Failed')
+      toast(newStatus === 'done' ? 'Task completed' : 'Task reopened', 'success')
     } catch {
       setTasks((prev) =>
         prev.map((t) => (t.id === task.id ? { ...t, status: task.status } : t))
       )
+      toast('Failed to update task', 'error')
     }
-    toast(newStatus === 'done' ? 'Task completed' : 'Task reopened', 'success')
   }
 
   function handleEdit(task: TaskRowTask) {
@@ -95,17 +135,20 @@ export function TasksContent({ initialTasks }: { initialTasks: TaskRowTask[] }) 
   }
 
   async function handleDelete(task: TaskRowTask) {
+    const removed = tasks.filter((t) => t.id === task.id)
     setTasks((prev) => prev.filter((t) => t.id !== task.id))
     try {
-      await fetch(`/api/tasks/${task.id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/tasks/${task.id}`, { method: 'DELETE' })
+      if (!res.ok) throw new Error('Failed')
+      toast('Task deleted', 'default')
     } catch {
-      refreshTasks()
+      setTasks((prev) => [...removed, ...prev])
+      toast('Failed to delete task', 'error')
     }
-    toast('Task deleted', 'default')
   }
 
   const statusCounts = useMemo(() => {
-    const counts = { todo: 0, in_progress: 0, done: 0, all: tasks.length }
+    const counts = { todo: 0, in_progress: 0, done: 0, cancelled: 0, all: tasks.length }
     for (const t of tasks) {
       if (t.status in counts) counts[t.status as keyof typeof counts]++
     }
@@ -152,6 +195,7 @@ export function TasksContent({ initialTasks }: { initialTasks: TaskRowTask[] }) 
               <SelectItem value="todo">To Do ({statusCounts.todo})</SelectItem>
               <SelectItem value="in_progress">In Progress ({statusCounts.in_progress})</SelectItem>
               <SelectItem value="done">Done ({statusCounts.done})</SelectItem>
+              <SelectItem value="cancelled">Cancelled ({statusCounts.cancelled})</SelectItem>
             </SelectContent>
           </Select>
 
@@ -224,6 +268,14 @@ export function TasksContent({ initialTasks }: { initialTasks: TaskRowTask[] }) 
         )}
       </div>
 
+      {nextCursor && (
+        <div className="mt-6 flex justify-center">
+          <Button variant="outline" onClick={loadMore} disabled={loadingMore}>
+            {loadingMore ? 'Loading...' : 'Load more tasks'}
+          </Button>
+        </div>
+      )}
+
       {createOpen && (
         <CreateTaskDialog open={createOpen} onOpenChange={setCreateOpen} />
       )}
@@ -245,6 +297,10 @@ export function TasksContent({ initialTasks }: { initialTasks: TaskRowTask[] }) 
             updatedAt: '',
           }}
           onClose={() => setSelectedTask(null)}
+          onDeleted={() => {
+            setTasks((prev) => prev.filter((t) => t.id !== selectedTask.id))
+            refreshTasks()
+          }}
         />
       )}
     </div>

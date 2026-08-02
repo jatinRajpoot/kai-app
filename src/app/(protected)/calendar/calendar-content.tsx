@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useRouter } from "next/navigation"
 import { motion, AnimatePresence } from "framer-motion"
 import {
   ChevronLeft,
@@ -13,6 +14,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import dynamic from "next/dynamic"
 import { cn } from "@/lib/utils"
 import {
   format,
@@ -27,6 +29,12 @@ import {
   isToday,
   eachDayOfInterval,
 } from "date-fns"
+
+// Heavy form/validation (zod + react-hook-form) only loads when the dialog opens
+const CreateTaskDialog = dynamic(
+  () => import("@/components/tasks/create-task-dialog").then((m) => m.CreateTaskDialog),
+  { ssr: false }
+)
 
 export interface CalendarTask {
   id: string
@@ -45,20 +53,30 @@ const priorityDot: Record<string, string> = {
 }
 
 const priorityBadge: Record<string, { className: string; label: string }> = {
-  urgent: { className: "bg-red-50 text-red-600 border-red-200", label: "Urgent" },
-  high: { className: "bg-orange-50 text-orange-600 border-orange-200", label: "High" },
-  medium: { className: "bg-yellow-50 text-yellow-600 border-yellow-200", label: "Medium" },
-  low: { className: "bg-blue-50 text-blue-600 border-blue-200", label: "Low" },
-  none: { className: "bg-gray-50 text-gray-600 border-gray-200", label: "None" },
+  urgent: { className: "bg-red-500/10 text-red-600 border-red-500/30 dark:text-red-400", label: "Urgent" },
+  high: { className: "bg-orange-500/10 text-orange-600 border-orange-500/30 dark:text-orange-400", label: "High" },
+  medium: { className: "bg-yellow-500/10 text-yellow-600 border-yellow-500/30 dark:text-yellow-400", label: "Medium" },
+  low: { className: "bg-blue-500/10 text-blue-600 border-blue-500/30 dark:text-blue-400", label: "Low" },
+  none: { className: "bg-muted text-muted-foreground border-border", label: "None" },
 }
 
 const today = new Date()
 
 export function CalendarContent({ initialTasks }: { initialTasks: CalendarTask[] }) {
+  const router = useRouter()
   const [tasks] = React.useState<CalendarTask[]>(initialTasks)
   const [currentMonth, setCurrentMonth] = React.useState(today)
   const [selectedDate, setSelectedDate] = React.useState<Date | null>(today)
   const [direction, setDirection] = React.useState(0)
+  const [createOpen, setCreateOpen] = React.useState(false)
+
+  // The calendar is server-rendered; a full router refresh re-fetches tasks so a
+  // newly created task appears on the grid immediately.
+  React.useEffect(() => {
+    const handler = () => router.refresh()
+    window.addEventListener("task-created", handler)
+    return () => window.removeEventListener("task-created", handler)
+  }, [router])
 
   const monthStart = startOfMonth(currentMonth)
   const monthEnd = endOfMonth(currentMonth)
@@ -123,8 +141,8 @@ export function CalendarContent({ initialTasks }: { initialTasks: CalendarTask[]
     <div className="mx-auto max-w-6xl px-6 py-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">Calendar</h1>
-          <p className="mt-1 text-sm text-gray-500">Track your schedule and deadlines</p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Calendar</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Track your schedule and deadlines</p>
         </div>
         <Button size="sm" onClick={goToToday}>
           Today
@@ -135,7 +153,7 @@ export function CalendarContent({ initialTasks }: { initialTasks: CalendarTask[]
         <Card>
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-semibold text-gray-900">
+              <h2 className="text-lg font-semibold text-foreground">
                 {format(currentMonth, "MMMM yyyy")}
               </h2>
               <div className="flex items-center gap-1">
@@ -150,7 +168,7 @@ export function CalendarContent({ initialTasks }: { initialTasks: CalendarTask[]
 
             <div className="grid grid-cols-7 gap-px">
               {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-                <div key={day} className="py-2 text-center text-xs font-medium text-gray-400">
+                <div key={day} className="py-2 text-center text-xs font-medium text-muted-foreground">
                   {day}
                 </div>
               ))}
@@ -179,17 +197,17 @@ export function CalendarContent({ initialTasks }: { initialTasks: CalendarTask[]
                       onClick={() => setSelectedDate(day)}
                       className={cn(
                         "relative flex min-h-[80px] flex-col items-start p-2 text-left transition-colors rounded-lg",
-                        isCurrentMonth ? "hover:bg-gray-50" : "opacity-30",
-                        isSelected && "bg-gray-100 ring-1 ring-gray-200"
+                        isCurrentMonth ? "hover:bg-accent" : "opacity-30",
+                        isSelected && "bg-accent ring-1 ring-border"
                       )}
                     >
                       <span
                         className={cn(
                           "flex h-7 w-7 items-center justify-center rounded-full text-sm",
-                          dayIsToday && !isSelected && "bg-black text-white font-semibold",
-                          isSelected && "bg-gray-900 text-white font-semibold",
-                          !dayIsToday && !isSelected && isCurrentMonth && "text-gray-900",
-                          !isCurrentMonth && "text-gray-400"
+                          dayIsToday && !isSelected && "bg-foreground text-background font-semibold",
+                          isSelected && "bg-foreground text-background font-semibold",
+                          !dayIsToday && !isSelected && isCurrentMonth && "text-foreground",
+                          !isCurrentMonth && "text-muted-foreground"
                         )}
                       >
                         {format(day, "d")}
@@ -202,7 +220,7 @@ export function CalendarContent({ initialTasks }: { initialTasks: CalendarTask[]
                           />
                         ))}
                         {dayTasks.length > 3 && (
-                          <span className="text-[9px] text-gray-400">+{dayTasks.length - 3}</span>
+                          <span className="text-[9px] text-muted-foreground">+{dayTasks.length - 3}</span>
                         )}
                       </div>
                     </button>
@@ -216,10 +234,16 @@ export function CalendarContent({ initialTasks }: { initialTasks: CalendarTask[]
         <Card className="h-fit">
           <CardContent className="p-5">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-semibold text-gray-900">
+              <h3 className="text-sm font-semibold text-foreground">
                 {selectedDate ? format(selectedDate, "EEEE, MMMM d") : "Select a day"}
               </h3>
-              <Button variant="ghost" size="icon" className="h-7 w-7">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={() => setCreateOpen(true)}
+                aria-label="Add task for selected day"
+              >
                 <Plus className="h-4 w-4" />
               </Button>
             </div>
@@ -229,10 +253,10 @@ export function CalendarContent({ initialTasks }: { initialTasks: CalendarTask[]
             <ScrollArea className="max-h-[400px]">
               {selectedTasks.length === 0 ? (
                 <div className="flex flex-col items-center py-8 text-center">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100 text-gray-400 mb-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-muted-foreground mb-3">
                     <Clock className="h-5 w-5" />
                   </div>
-                  <p className="text-sm text-gray-500">No tasks for this day</p>
+                  <p className="text-sm text-muted-foreground">No tasks for this day</p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -244,12 +268,12 @@ export function CalendarContent({ initialTasks }: { initialTasks: CalendarTask[]
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -8 }}
                         transition={{ delay: index * 0.04 }}
-                        className="rounded-lg border border-gray-100 p-3 hover:border-gray-200 transition-colors"
+                        className="rounded-lg border border-border p-3 hover:border-muted-foreground/40 transition-colors"
                       >
                         <div className="flex items-start gap-2.5">
                           <div className={cn("mt-1 h-2 w-2 shrink-0 rounded-full", priorityDot[task.priority])} />
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-gray-900 leading-snug">
+                            <p className="text-sm font-medium text-foreground leading-snug">
                               {task.title}
                             </p>
                             <div className="mt-1.5 flex items-center gap-2">
@@ -260,7 +284,7 @@ export function CalendarContent({ initialTasks }: { initialTasks: CalendarTask[]
                                 {priorityBadge[task.priority]?.label || task.priority}
                               </Badge>
                               {task.projectName && (
-                                <span className="text-[11px] text-gray-400">{task.projectName}</span>
+                                <span className="text-[11px] text-muted-foreground">{task.projectName}</span>
                               )}
                             </div>
                           </div>
@@ -274,6 +298,14 @@ export function CalendarContent({ initialTasks }: { initialTasks: CalendarTask[]
           </CardContent>
         </Card>
       </div>
+
+      {createOpen && (
+        <CreateTaskDialog
+          open={createOpen}
+          onOpenChange={setCreateOpen}
+          defaultDueDate={selectedDate ? format(selectedDate, "yyyy-MM-dd") : null}
+        />
+      )}
     </div>
   )
 }

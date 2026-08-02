@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { X, Plus, Trash2, Send } from 'lucide-react'
+import { X, Plus, Trash2, Send, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Separator } from '@/components/ui/separator'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { useToast } from '@/components/ui/toast'
 import {
   Select,
   SelectContent,
@@ -37,10 +38,14 @@ export interface TaskDetail {
 interface TaskDetailPanelProps {
   task: TaskDetail
   onClose: () => void
+  onDeleted?: () => void
 }
 
 function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString('en-US', {
+  if (!dateStr) return ''
+  const date = new Date(dateStr)
+  if (isNaN(date.getTime())) return ''
+  return date.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -49,61 +54,245 @@ function formatDate(dateStr: string): string {
   })
 }
 
-export function TaskDetailPanel({ task: initialTask, onClose }: TaskDetailPanelProps) {
+function formatTimeAgo(dateStr: string): string {
+  const date = new Date(dateStr)
+  const now = new Date()
+  const diffMins = Math.floor((now.getTime() - date.getTime()) / 60000)
+  if (diffMins < 1) return 'Just now'
+  if (diffMins < 60) return `${diffMins}m ago`
+  const diffHours = Math.floor(diffMins / 60)
+  if (diffHours < 24) return `${diffHours}h ago`
+  const diffDays = Math.floor(diffHours / 24)
+  if (diffDays === 1) return 'Yesterday'
+  return `${diffDays} days ago`
+}
+
+export function TaskDetailPanel({
+  task: initialTask,
+  onClose,
+  onDeleted,
+}: TaskDetailPanelProps) {
+  const { toast } = useToast()
   const [task, setTask] = useState(initialTask)
   const [newSubtask, setNewSubtask] = useState('')
   const [newComment, setNewComment] = useState('')
   const [editingTitle, setEditingTitle] = useState(false)
   const [titleValue, setTitleValue] = useState(task.title)
   const [descValue, setDescValue] = useState(task.description)
+  const [deleting, setDeleting] = useState(false)
+
+  const taskId = task.id
+
+  // When opened from the dashboard/tasks list, subtasks & comments are empty —
+  // load the real data from the API so the panel shows persisted content.
+  useEffect(() => {
+    if (initialTask.subtasks.length > 0 || initialTask.comments.length > 0) return
+    let cancelled = false
+    Promise.all([
+      fetch(`/api/tasks/${taskId}/subtasks`),
+      fetch(`/api/tasks/${taskId}/comments`),
+    ])
+      .then(async ([subtaskRes, commentRes]) => {
+        if (cancelled) return
+        if (subtaskRes.ok) {
+          const subs = await subtaskRes.json()
+          if (Array.isArray(subs) && subs.length > 0) {
+            setTask((prev) => ({
+              ...prev,
+              subtasks: subs.map((s: Record<string, unknown>) => ({
+                id: s.id as string,
+                title: s.title as string,
+                completed: s.status === 'done',
+              })),
+            }))
+          }
+        }
+        if (commentRes.ok) {
+          const comments = await commentRes.json()
+          if (Array.isArray(comments) && comments.length > 0) {
+            setTask((prev) => ({
+              ...prev,
+              comments: comments.map((c: Record<string, unknown>) => ({
+                id: c.id as string,
+                author: (c.authorName as string) || (c.authorEmail as string) || 'You',
+                content: c.content as string,
+                time: formatTimeAgo(c.createdAt as string),
+              })),
+            }))
+          }
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [taskId, initialTask.subtasks.length, initialTask.comments.length])
+
+  async function patchTask(updates: Record<string, unknown>) {
+    try {
+      const res = await fetch(`/api/tasks/${taskId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates),
+      })
+      if (res.ok) {
+        const updated = await res.json()
+        setTask((prev) => ({ ...prev, ...updated }))
+        return true
+      }
+    } catch {
+      // network error — leave state as-is
+    }
+    return false
+  }
 
   function handleSaveTitle() {
-    setTask((prev) => ({ ...prev, title: titleValue }))
     setEditingTitle(false)
+    if (titleValue.trim() && titleValue.trim() !== task.title) {
+      patchTask({ title: titleValue.trim() })
+    } else {
+      setTitleValue(task.title)
+    }
   }
 
   function handleSaveDescription() {
-    setTask((prev) => ({ ...prev, description: descValue }))
+    if (descValue !== (task.description || '')) {
+      patchTask({ description: descValue || null })
+    }
   }
 
-  function toggleSubtask(id: string) {
+  function handleStatusChange(val: string) {
+    const status = val as TaskDetail['status']
+    setTask((prev) => ({ ...prev, status }))
+    patchTask({ status })
+  }
+
+  function handlePriorityChange(val: string) {
+    const priority = val as TaskDetail['priority']
+    setTask((prev) => ({ ...prev, priority }))
+    patchTask({ priority })
+  }
+
+  function handleDueDateChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const value = e.target.value
+    setTask((prev) => ({ ...prev, dueDate: value || null }))
+    patchTask({ dueDate: value || null })
+  }
+
+  async function toggleSubtask(id: string) {
+    const sub = task.subtasks.find((s) => s.id === id)
+    if (!sub) return
+    const newCompleted = !sub.completed
     setTask((prev) => ({
       ...prev,
       subtasks: prev.subtasks.map((st) =>
-        st.id === id ? { ...st, completed: !st.completed } : st
+        st.id === id ? { ...st, completed: newCompleted } : st
       ),
     }))
+    try {
+      const res = await fetch(`/api/tasks/${taskId}/subtasks/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newCompleted ? 'done' : 'todo' }),
+      })
+      if (!res.ok) {
+        setTask((prev) => ({
+          ...prev,
+          subtasks: prev.subtasks.map((st) =>
+            st.id === id ? { ...st, completed: sub.completed } : st
+          ),
+        }))
+      }
+    } catch {
+      setTask((prev) => ({
+        ...prev,
+        subtasks: prev.subtasks.map((st) =>
+          st.id === id ? { ...st, completed: sub.completed } : st
+        ),
+      }))
+    }
   }
 
-  function addSubtask() {
+  async function addSubtask() {
     if (!newSubtask.trim()) return
-    setTask((prev) => ({
-      ...prev,
-      subtasks: [
-        ...prev.subtasks,
-        { id: `new-${Date.now()}`, title: newSubtask.trim(), completed: false },
-      ],
-    }))
+    const title = newSubtask.trim()
     setNewSubtask('')
+    try {
+      const res = await fetch(`/api/tasks/${taskId}/subtasks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title }),
+      })
+      if (!res.ok) throw new Error('Failed')
+      const created = await res.json()
+      setTask((prev) => ({
+        ...prev,
+        subtasks: [
+          ...prev.subtasks,
+          { id: created.id, title: created.title, completed: created.status === 'done' },
+        ],
+      }))
+    } catch {
+      toast('Failed to add subtask', 'error')
+    }
   }
 
-  function removeSubtask(id: string) {
+  async function removeSubtask(id: string) {
+    const removed = task.subtasks.filter((s) => s.id === id)
     setTask((prev) => ({
       ...prev,
       subtasks: prev.subtasks.filter((st) => st.id !== id),
     }))
+    try {
+      const res = await fetch(`/api/tasks/${taskId}/subtasks/${id}`, { method: 'DELETE' })
+      if (!res.ok) throw new Error('Failed')
+    } catch {
+      setTask((prev) => ({ ...prev, subtasks: [...prev.subtasks, ...removed] }))
+      toast('Failed to delete subtask', 'error')
+    }
   }
 
-  function addComment() {
+  async function addComment() {
     if (!newComment.trim()) return
-    setTask((prev) => ({
-      ...prev,
-      comments: [
-        ...prev.comments,
-        { id: `c-${Date.now()}`, author: 'You', content: newComment.trim(), time: 'Just now' },
-      ],
-    }))
+    const content = newComment.trim()
     setNewComment('')
+    try {
+      const res = await fetch(`/api/tasks/${taskId}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content }),
+      })
+      if (!res.ok) throw new Error('Failed')
+      const created = await res.json()
+      setTask((prev) => ({
+        ...prev,
+        comments: [
+          {
+            id: created.id,
+            author: (created.authorName as string) || (created.authorEmail as string) || 'You',
+            content: created.content,
+            time: 'Just now',
+          },
+          ...prev.comments,
+        ],
+      }))
+    } catch {
+      toast('Failed to add comment', 'error')
+    }
+  }
+
+  async function handleDelete() {
+    setDeleting(true)
+    try {
+      const res = await fetch(`/api/tasks/${taskId}`, { method: 'DELETE' })
+      if (!res.ok) throw new Error('Failed')
+      toast('Task deleted', 'default')
+      onDeleted?.()
+      onClose()
+    } catch {
+      toast('Failed to delete task', 'error')
+      setDeleting(false)
+    }
   }
 
   const completedSubtasks = task.subtasks.filter((s) => s.completed).length
@@ -120,17 +309,17 @@ export function TaskDetailPanel({ task: initialTask, onClose }: TaskDetailPanelP
       />
 
       <motion.div
-        className="fixed bottom-0 right-0 top-0 z-50 flex w-full max-w-lg flex-col border-l border-gray-200 bg-white shadow-2xl"
+        className="fixed bottom-0 right-0 top-0 z-50 flex w-full max-w-lg flex-col border-l border-border bg-background shadow-2xl"
         initial={{ x: '100%' }}
         animate={{ x: 0 }}
         exit={{ x: '100%' }}
         transition={{ type: 'spring', stiffness: 300, damping: 30 }}
       >
-        <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
-          <p className="text-xs text-gray-400">Task Details</p>
+        <div className="flex items-center justify-between border-b border-border px-6 py-4">
+          <p className="text-xs text-muted-foreground">Task Details</p>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
+            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             aria-label="Close panel"
           >
             <X className="h-4 w-4" />
@@ -151,7 +340,7 @@ export function TaskDetailPanel({ task: initialTask, onClose }: TaskDetailPanelP
                 />
               ) : (
                 <h2
-                  className="cursor-pointer text-lg font-semibold text-gray-900 hover:text-gray-600"
+                  className="cursor-pointer text-lg font-semibold text-foreground hover:text-muted-foreground"
                   onClick={() => setEditingTitle(true)}
                 >
                   {task.title}
@@ -166,13 +355,8 @@ export function TaskDetailPanel({ task: initialTask, onClose }: TaskDetailPanelP
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-gray-500">Status</label>
-                <Select
-                  value={task.status}
-                  onValueChange={(val) =>
-                    setTask((prev) => ({ ...prev, status: val as TaskDetail['status'] }))
-                  }
-                >
+                <label className="text-xs font-medium text-muted-foreground">Status</label>
+                <Select value={task.status} onValueChange={handleStatusChange}>
                   <SelectTrigger className="h-9">
                     <SelectValue />
                   </SelectTrigger>
@@ -186,13 +370,8 @@ export function TaskDetailPanel({ task: initialTask, onClose }: TaskDetailPanelP
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-gray-500">Priority</label>
-                <Select
-                  value={task.priority}
-                  onValueChange={(val) =>
-                    setTask((prev) => ({ ...prev, priority: val as TaskDetail['priority'] }))
-                  }
-                >
+                <label className="text-xs font-medium text-muted-foreground">Priority</label>
+                <Select value={task.priority} onValueChange={handlePriorityChange}>
                   <SelectTrigger className="h-9">
                     <SelectValue />
                   </SelectTrigger>
@@ -208,22 +387,17 @@ export function TaskDetailPanel({ task: initialTask, onClose }: TaskDetailPanelP
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-gray-500">Due Date</label>
+              <label className="text-xs font-medium text-muted-foreground">Due Date</label>
               <Input
                 type="date"
-                value={task.dueDate ? task.dueDate.split('T')[0] : ''}
-                onChange={(e) =>
-                  setTask((prev) => ({
-                    ...prev,
-                    dueDate: e.target.value ? new Date(e.target.value).toISOString() : null,
-                  }))
-                }
+                value={task.dueDate ? task.dueDate.slice(0, 10) : ''}
+                onChange={handleDueDateChange}
                 className="h-9"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-gray-500">Description</label>
+              <label className="text-xs font-medium text-muted-foreground">Description</label>
               <Textarea
                 value={descValue}
                 onChange={(e) => setDescValue(e.target.value)}
@@ -236,7 +410,7 @@ export function TaskDetailPanel({ task: initialTask, onClose }: TaskDetailPanelP
 
             {task.labels.length > 0 && (
               <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-500">Labels</label>
+                <label className="text-xs font-medium text-muted-foreground">Labels</label>
                 <div className="flex flex-wrap gap-1.5">
                   {task.labels.map((label) => (
                     <Badge key={label} variant="outline">
@@ -251,10 +425,10 @@ export function TaskDetailPanel({ task: initialTask, onClose }: TaskDetailPanelP
 
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-medium text-gray-500">
+                <label className="text-xs font-medium text-muted-foreground">
                   Subtasks
                   {totalSubtasks > 0 && (
-                    <span className="ml-1.5 text-gray-400">
+                    <span className="ml-1.5 text-muted-foreground">
                       {completedSubtasks}/{totalSubtasks}
                     </span>
                   )}
@@ -265,7 +439,7 @@ export function TaskDetailPanel({ task: initialTask, onClose }: TaskDetailPanelP
                 {task.subtasks.map((subtask) => (
                   <div
                     key={subtask.id}
-                    className="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-gray-50"
+                    className="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-accent"
                   >
                     <Checkbox
                       checked={subtask.completed}
@@ -274,14 +448,14 @@ export function TaskDetailPanel({ task: initialTask, onClose }: TaskDetailPanelP
                     <span
                       className={cn(
                         'flex-1 text-sm',
-                        subtask.completed && 'text-gray-400 line-through'
+                        subtask.completed && 'text-muted-foreground line-through'
                       )}
                     >
                       {subtask.title}
                     </span>
                     <button
                       onClick={() => removeSubtask(subtask.id)}
-                      className="rounded p-0.5 text-gray-300 opacity-0 transition-all hover:text-red-500 group-hover:opacity-100"
+                      className="rounded p-0.5 text-muted-foreground opacity-0 transition-all hover:text-destructive group-hover:opacity-100"
                       aria-label={`Remove subtask "${subtask.title}"`}
                     >
                       <Trash2 className="h-3 w-3" />
@@ -307,18 +481,18 @@ export function TaskDetailPanel({ task: initialTask, onClose }: TaskDetailPanelP
             <Separator />
 
             <div className="space-y-3">
-              <label className="text-xs font-medium text-gray-500">
+              <label className="text-xs font-medium text-muted-foreground">
                 Comments ({task.comments.length})
               </label>
 
               <div className="space-y-3">
                 {task.comments.map((comment) => (
-                  <div key={comment.id} className="rounded-lg bg-gray-50 p-3">
+                  <div key={comment.id} className="rounded-lg bg-accent p-3">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-gray-900">{comment.author}</span>
-                      <span className="text-xs text-gray-400">{comment.time}</span>
+                      <span className="text-sm font-medium text-foreground">{comment.author}</span>
+                      <span className="text-xs text-muted-foreground">{comment.time}</span>
                     </div>
-                    <p className="mt-1 text-sm text-gray-600">{comment.content}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{comment.content}</p>
                   </div>
                 ))}
               </div>
@@ -343,20 +517,22 @@ export function TaskDetailPanel({ task: initialTask, onClose }: TaskDetailPanelP
 
             <Separator />
 
-            <div className="space-y-1 text-xs text-gray-400">
+            <div className="space-y-1 text-xs text-muted-foreground">
               <p>Created: {formatDate(task.createdAt)}</p>
               <p>Updated: {formatDate(task.updatedAt)}</p>
             </div>
           </div>
         </ScrollArea>
 
-        <div className="border-t border-gray-100 px-6 py-3">
+        <div className="border-t border-border px-6 py-3">
           <Button
             variant="destructive"
             size="sm"
             className="w-full"
-            onClick={onClose}
+            onClick={handleDelete}
+            loading={deleting}
           >
+            {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
             Delete Task
           </Button>
         </div>

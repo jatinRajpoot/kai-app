@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { ClerkProvider } from "@clerk/nextjs";
 import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/components/theme-provider";
 import {
@@ -36,16 +35,14 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-screen bg-background text-foreground transition-colors duration-200">
-        <ClerkProvider>
-          <ThemeProvider>
-            <ToastProvider>
-              <NavigationStatusProvider>
-                <NavigationStatusBar />
-                {children}
-              </NavigationStatusProvider>
-            </ToastProvider>
-          </ThemeProvider>
-        </ClerkProvider>
+        <ThemeProvider>
+          <ToastProvider>
+            <NavigationStatusProvider>
+              <NavigationStatusBar />
+              {children}
+            </NavigationStatusProvider>
+          </ToastProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

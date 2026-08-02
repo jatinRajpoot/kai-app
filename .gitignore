@@ -23,6 +23,10 @@
 # misc
 .DS_Store
 *.pem
+creds.txt
+
+# local tooling state
+.commandcode/
 
 # debug
 npm-debug.log*

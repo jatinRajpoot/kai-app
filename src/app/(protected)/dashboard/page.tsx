@@ -4,6 +4,7 @@ import { tasks, projects } from "@/lib/db/schema"
 import { getOrCreateUser } from "@/lib/user-sync"
 import { eq, desc } from "drizzle-orm"
 import { DashboardContent, type DashboardTask } from "./dashboard-content"
+import { fromDueDate } from "@/lib/date"
 
 function getGreeting(): string {
   const hour = new Date().getHours()
@@ -42,6 +43,7 @@ async function getDashboardTasksAndUser(userId: string): Promise<{
     .leftJoin(projects, eq(tasks.projectId, projects.id))
     .where(eq(tasks.userId, dbUser.id))
     .orderBy(desc(tasks.createdAt))
+    .limit(200)
 
   const initialTasks = rows.map((row) => ({
     id: row.id,
@@ -49,7 +51,7 @@ async function getDashboardTasksAndUser(userId: string): Promise<{
     description: row.description,
     status: row.status as DashboardTask["status"],
     priority: row.priority as DashboardTask["priority"],
-    dueDate: row.dueDate ? row.dueDate.toISOString() : null,
+    dueDate: fromDueDate(row.dueDate),
     completedAt: row.completedAt ? row.completedAt.toISOString() : null,
     projectId: row.projectId,
     projectName: row.projectName,

@@ -58,6 +58,8 @@ export function ProjectsContent({ initialProjects }: { initialProjects: Project[
   const { toast } = useToast()
 
   React.useEffect(() => {
+    // Sync server-rendered initial data into locally-mutable list state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setProjects(initialProjects)
   }, [initialProjects])
 

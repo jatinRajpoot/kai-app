@@ -1,7 +1,10 @@
 "use client"
 
+// The color picker mirrors an external prop (color) into internal HSV state.
+/* eslint-disable react-hooks/set-state-in-effect */
+
 import * as React from "react"
-import { Copy, Check, Sliders, Disc, LayoutGrid, RotateCcw } from "lucide-react"
+import { Copy, Check, Sliders, Disc, LayoutGrid } from "lucide-react"
 import { cn } from "@/lib/utils"
 import {
   hexToHsv,
@@ -58,6 +61,7 @@ export function HsvColorPicker({
       setHsv(parsed)
       setHexInput(color)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [color])
 
   // Update parent when HSV changes

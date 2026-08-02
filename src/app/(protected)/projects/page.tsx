@@ -22,6 +22,7 @@ async function getProjects(userId: string): Promise<Project[]> {
     .where(eq(projects.userId, dbUser.id))
     .groupBy(projects.id)
     .orderBy(desc(projects.isPinned), desc(projects.createdAt))
+    .limit(200)
 
   return rows.map((row) => ({
     id: row.id,

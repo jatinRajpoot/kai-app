@@ -11,7 +11,8 @@ import { eq } from "drizzle-orm";
 export const getOrCreateUser = cache(async function getOrCreateUser(
   providedUserId?: string
 ) {
-  const userId = providedUserId || (await auth()).userId;
+  const authObject = providedUserId ? undefined : await auth();
+  const userId = providedUserId || authObject?.userId;
   if (!userId) return null;
 
   const [existing] = await db
@@ -30,12 +31,21 @@ export const getOrCreateUser = cache(async function getOrCreateUser(
 
   if (existing) return existing;
 
+  // Prefer a real email from the session claims when available instead of a
+  // placeholder. sessionClaims.email is only present when the app requests it
+  // in the Clerk dashboard; otherwise we fall back to a placeholder that the
+  // profile/avatar flows replace later via syncUserFromClerk.
+  const sessionEmail =
+    (authObject?.sessionClaims as Record<string, unknown> | null | undefined)
+      ?.email as string | undefined;
+  const email = sessionEmail || `${userId}@placeholder.com`;
+
   try {
     const [newUser] = await db
       .insert(users)
       .values({
         clerkId: userId,
-        email: `${userId}@placeholder.com`,
+        email,
       })
       .returning();
     return newUser;

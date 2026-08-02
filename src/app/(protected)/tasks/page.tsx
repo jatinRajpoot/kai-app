@@ -5,6 +5,7 @@ import { getOrCreateUser } from '@/lib/user-sync'
 import { eq, desc } from 'drizzle-orm'
 import { TasksContent } from './tasks-content'
 import type { TaskRowTask } from '@/components/tasks/task-row'
+import { fromDueDate } from '@/lib/date'
 
 async function getTasks(userId: string): Promise<TaskRowTask[]> {
   const dbUser = await getOrCreateUser(userId)
@@ -23,13 +24,14 @@ async function getTasks(userId: string): Promise<TaskRowTask[]> {
     .leftJoin(projects, eq(tasks.projectId, projects.id))
     .where(eq(tasks.userId, dbUser.id))
     .orderBy(desc(tasks.createdAt))
+    .limit(200)
 
   return rows.map((row) => ({
     id: row.id,
     title: row.title,
     status: row.status as TaskRowTask['status'],
     priority: row.priority as TaskRowTask['priority'],
-    dueDate: row.dueDate ? row.dueDate.toISOString() : null,
+    dueDate: fromDueDate(row.dueDate),
     projectName: row.projectName,
   }))
 }

@@ -24,6 +24,7 @@ interface TaskRowProps {
 
 function formatDate(dateStr: string): string {
   const date = new Date(dateStr)
+  if (isNaN(date.getTime())) return dateStr
   const today = new Date()
   const tomorrow = new Date(today)
   tomorrow.setDate(tomorrow.getDate() + 1)
@@ -35,6 +36,16 @@ function formatDate(dateStr: string): string {
 }
 
 function isOverdue(dateStr: string): boolean {
+  // dateStr is YYYY-MM-DD; compare as a local date so "today" is not overdue.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    const now = new Date()
+    const todayKey = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0'),
+    ].join('-')
+    return dateStr < todayKey
+  }
   return new Date(dateStr) < new Date(new Date().toDateString())
 }
 

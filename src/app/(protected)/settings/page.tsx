@@ -22,7 +22,6 @@ import {
   Check,
   Trash2,
   ExternalLink,
-  Sparkles,
   Sliders,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -40,7 +39,13 @@ import {
   type ButtonRadius,
   type ThemeMode,
 } from "@/components/theme-provider"
-import { HsvColorPicker } from "@/components/ui/hsv-color-picker"
+import dynamic from "next/dynamic"
+
+// The canvas color wheel (~500 lines) only loads when the theme section needs it
+const HsvColorPicker = dynamic(
+  () => import("@/components/ui/hsv-color-picker").then((m) => m.HsvColorPicker),
+  { ssr: false }
+)
 
 
 interface NotificationPref {
@@ -121,8 +126,9 @@ function ProfileFieldsSection({ user }: { user: NonNullable<ReturnType<typeof us
       setIsUploadingAvatar(true)
       await user.setProfileImage({ file })
       toast("Avatar updated successfully!", "success")
-    } catch (err: any) {
-      toast(err?.errors?.[0]?.message || "Failed to update avatar", "error")
+    } catch (err: unknown) {
+      const clerkError = err as { errors?: { message?: string }[] }
+      toast(clerkError?.errors?.[0]?.message || "Failed to update avatar", "error")
     } finally {
       setIsUploadingAvatar(false)
       if (fileInputRef.current) fileInputRef.current.value = ""
@@ -134,8 +140,9 @@ function ProfileFieldsSection({ user }: { user: NonNullable<ReturnType<typeof us
       setIsRemovingAvatar(true)
       await user.setProfileImage({ file: null })
       toast("Avatar removed", "success")
-    } catch (err: any) {
-      toast(err?.errors?.[0]?.message || "Failed to remove avatar", "error")
+    } catch (err: unknown) {
+      const clerkError = err as { errors?: { message?: string }[] }
+      toast(clerkError?.errors?.[0]?.message || "Failed to remove avatar", "error")
     } finally {
       setIsRemovingAvatar(false)
     }
@@ -150,8 +157,9 @@ function ProfileFieldsSection({ user }: { user: NonNullable<ReturnType<typeof us
         lastName: lastName.trim(),
       })
       toast("Profile updated successfully", "success")
-    } catch (err: any) {
-      toast(err?.errors?.[0]?.message || "Failed to update profile", "error")
+    } catch (err: unknown) {
+      const clerkError = err as { errors?: { message?: string }[] }
+      toast(clerkError?.errors?.[0]?.message || "Failed to update profile", "error")
     } finally {
       setIsUpdatingProfile(false)
     }
@@ -164,7 +172,7 @@ function ProfileFieldsSection({ user }: { user: NonNullable<ReturnType<typeof us
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6 pb-6 border-b border-border">
           <div className="relative group">
             <Avatar className="h-24 w-24 border-2 border-primary/20 shadow-md">
-              <AvatarImage src={user.imageUrl} alt={user.fullName || "User"} />
+              <AvatarImage src={user.imageUrl} alt={user.fullName || "User"} loading="lazy" decoding="async" />
               <AvatarFallback className="bg-primary text-primary-foreground text-2xl font-semibold">
                 {initials}
               </AvatarFallback>
@@ -306,8 +314,9 @@ function SecuritySection({ user }: { user: NonNullable<ReturnType<typeof useUser
       setCurrentPassword("")
       setNewPassword("")
       setConfirmPassword("")
-    } catch (err: any) {
-      toast(err?.errors?.[0]?.message || "Failed to update password. Check current password.", "error")
+    } catch (err: unknown) {
+      const clerkError = err as { errors?: { message?: string }[] }
+      toast(clerkError?.errors?.[0]?.message || "Failed to update password. Check current password.", "error")
     } finally {
       setIsChangingPassword(false)
     }
@@ -584,11 +593,33 @@ function ThemeCustomizerSection() {
   )
 }
 
+const NOTIF_PREFS_KEY = "kai_notification_prefs"
+
 export default function SettingsPage() {
   const { user } = useUser()
   const { toast } = useToast()
 
   const [notifications, setNotifications] = React.useState<NotificationPref[]>(defaultNotifications)
+
+  // Load saved notification preferences on mount
+  React.useEffect(() => {
+    try {
+      const saved = localStorage.getItem(NOTIF_PREFS_KEY)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (Array.isArray(parsed)) {
+          const merged = defaultNotifications.map((def) => {
+            const found = parsed.find((p: NotificationPref) => p.id === def.id)
+            return found ? { ...def, enabled: !!found.enabled } : def
+          })
+          // eslint-disable-next-line react-hooks/set-state-in-effect
+          setNotifications(merged)
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [])
 
   const toggleNotification = (id: string) => {
     setNotifications((prev) =>
@@ -597,6 +628,9 @@ export default function SettingsPage() {
   }
 
   const handleSaveAll = () => {
+    try {
+      localStorage.setItem(NOTIF_PREFS_KEY, JSON.stringify(notifications))
+    } catch {}
     toast("Settings and preferences saved successfully!", "success")
   }
 

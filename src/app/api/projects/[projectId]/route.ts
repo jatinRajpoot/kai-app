@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { projects } from '@/lib/db/schema'
+import { projects, tasks } from '@/lib/db/schema'
 import { updateProjectSchema } from '@/lib/validations/task'
-import { eq, and } from 'drizzle-orm'
+import { eq, and, desc } from 'drizzle-orm'
 import { getOrCreateUser } from '@/lib/user-sync'
+import { fromDueDate } from '@/lib/date'
+import { jsonResponse } from '@/lib/http'
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ projectId: string }> }
 ) {
   try {
@@ -27,7 +29,32 @@ export async function GET(
       return NextResponse.json({ error: 'Project not found' }, { status: 404 })
     }
 
-    return NextResponse.json(project)
+    const includeTasks = request.nextUrl.searchParams.get('tasks') === 'true'
+
+    if (includeTasks) {
+      const projectTasks = await db
+        .select({
+          id: tasks.id,
+          title: tasks.title,
+          priority: tasks.priority,
+          status: tasks.status,
+          dueDate: tasks.dueDate,
+        })
+        .from(tasks)
+        .where(and(eq(tasks.projectId, projectId), eq(tasks.userId, dbUser.id)))
+        .orderBy(desc(tasks.createdAt))
+        .limit(200)
+
+      return jsonResponse({
+        ...project,
+        tasks: projectTasks.map((t) => ({
+          ...t,
+          dueDate: fromDueDate(t.dueDate),
+        })),
+      })
+    }
+
+    return jsonResponse(project)
   } catch (error) {
     console.error('GET /api/projects/[projectId] error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

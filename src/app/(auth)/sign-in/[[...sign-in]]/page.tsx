@@ -15,7 +15,15 @@ export default function SignInPage() {
         </span>
       </Link>
 
-      <SignIn />
+      <SignIn
+        forceRedirectUrl="/dashboard"
+        signUpUrl="/sign-up"
+        appearance={{
+          elements: {
+            card: "shadow-none border border-border",
+          },
+        }}
+      />
     </div>
   );
 }

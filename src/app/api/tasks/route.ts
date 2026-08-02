@@ -2,10 +2,15 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { tasks, taskLabels, projects } from '@/lib/db/schema'
 import { createTaskSchema } from '@/lib/validations/task'
-import { eq, desc, and } from 'drizzle-orm'
+import { eq, desc, lt, and } from 'drizzle-orm'
 import { getAuthenticatedApiUser } from '@/lib/auth-api'
+import { toDueDate, fromDueDate } from '@/lib/date'
+import { jsonResponse } from '@/lib/http'
 
 export const dynamic = "force-dynamic";
+
+const DEFAULT_LIMIT = 200;
+const MAX_LIMIT = 200;
 
 export async function GET(request: NextRequest) {
   try {
@@ -14,11 +19,17 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { searchParams } = new URL(request.url)
+    const { searchParams } = request.nextUrl
     const statusFilter = searchParams.get('status')
     const priorityFilter = searchParams.get('priority')
     const projectIdFilter = searchParams.get('projectId')
+    const cursor = searchParams.get('cursor')
+    const requestedLimit = Number(searchParams.get('limit'))
+    const limit = Number.isFinite(requestedLimit) && requestedLimit > 0
+      ? Math.min(requestedLimit, MAX_LIMIT)
+      : DEFAULT_LIMIT
 
+    // Only columns consumers need — avoids shipping unused task fields over the wire
     const userTasks = await db
       .select({
         id: tasks.id,
@@ -39,14 +50,32 @@ export async function GET(request: NextRequest) {
       .where(
         and(
           eq(tasks.userId, dbUser.id),
-          statusFilter ? eq(tasks.status, statusFilter as any) : undefined,
-          priorityFilter ? eq(tasks.priority, priorityFilter as any) : undefined,
-          projectIdFilter ? eq(tasks.projectId, projectIdFilter) : undefined
+          statusFilter
+            ? eq(tasks.status, statusFilter as "todo" | "in_progress" | "done" | "cancelled")
+            : undefined,
+          priorityFilter
+            ? eq(tasks.priority, priorityFilter as "urgent" | "high" | "medium" | "low" | "none")
+            : undefined,
+          projectIdFilter ? eq(tasks.projectId, projectIdFilter) : undefined,
+          cursor ? lt(tasks.createdAt, new Date(cursor)) : undefined
         )
       )
       .orderBy(desc(tasks.createdAt))
+      .limit(limit + 1)
 
-    return NextResponse.json(userTasks)
+    const hasMore = userTasks.length > limit
+    const pageRows = hasMore ? userTasks.slice(0, limit) : userTasks
+
+    const serialized = pageRows.map((t) => ({
+      ...t,
+      dueDate: fromDueDate(t.dueDate),
+      completedAt: t.completedAt ? t.completedAt.toISOString() : null,
+    }))
+
+    return jsonResponse({
+      tasks: serialized,
+      nextCursor: hasMore ? pageRows[pageRows.length - 1]?.createdAt.toISOString() ?? null : null,
+    })
   } catch (error) {
     console.error('GET /api/tasks error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
@@ -82,7 +111,7 @@ export async function POST(request: NextRequest) {
         parentId: taskData.parentId ?? null,
         status: taskData.status ?? 'todo',
         priority: taskData.priority ?? 'none',
-        dueDate: taskData.dueDate ? new Date(taskData.dueDate) : null,
+        dueDate: taskData.dueDate ? toDueDate(taskData.dueDate) : null,
         dueTime: taskData.dueTime ?? null,
         estimatedMinutes: taskData.estimatedMinutes ?? null,
         isRecurring: taskData.isRecurring ?? false,

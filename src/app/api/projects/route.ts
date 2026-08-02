@@ -4,6 +4,7 @@ import { projects, tasks } from '@/lib/db/schema'
 import { createProjectSchema } from '@/lib/validations/task'
 import { eq, desc, sql } from 'drizzle-orm'
 import { getAuthenticatedApiUser } from '@/lib/auth-api'
+import { jsonResponse } from '@/lib/http'
 
 export const dynamic = "force-dynamic";
 
@@ -31,8 +32,9 @@ export async function GET(request: NextRequest) {
       .where(eq(projects.userId, dbUser.id))
       .groupBy(projects.id)
       .orderBy(desc(projects.isPinned), desc(projects.createdAt))
+      .limit(200)
 
-    return NextResponse.json(userProjects)
+    return jsonResponse(userProjects)
   } catch (error) {
     console.error('GET /api/projects error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, memo } from "react"
 import dynamic from "next/dynamic"
+import { useRouter } from "next/navigation"
 import {
   CalendarDays,
   Loader2,
@@ -16,7 +17,6 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import { useToast } from "@/components/ui/toast"
 
 // Heavy form/validation (zod + react-hook-form) only loads on demand when dialogs open
 const CreateTaskDialog = dynamic(
@@ -54,6 +54,7 @@ export interface DashboardTask {
 
 function formatDate(dateStr: string): string {
   const date = new Date(dateStr)
+  if (isNaN(date.getTime())) return dateStr
   const today = new Date()
   const tomorrow = new Date(today)
   tomorrow.setDate(tomorrow.getDate() + 1)
@@ -65,10 +66,29 @@ function formatDate(dateStr: string): string {
 }
 
 function isOverdue(dateStr: string): boolean {
+  // dateStr is YYYY-MM-DD; compare as a local date so "today" is not overdue.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    const now = new Date()
+    const todayKey = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, "0"),
+      String(now.getDate()).padStart(2, "0"),
+    ].join("-")
+    return dateStr < todayKey
+  }
   return new Date(dateStr) < new Date(new Date().toDateString())
 }
 
 function isToday(dateStr: string): boolean {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    const now = new Date()
+    const todayKey = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, "0"),
+      String(now.getDate()).padStart(2, "0"),
+    ].join("-")
+    return dateStr === todayKey
+  }
   const date = new Date(dateStr)
   const today = new Date()
   return date.toDateString() === today.toDateString()
@@ -197,13 +217,13 @@ export function DashboardContent({
   const [tasks, setTasks] = useState<DashboardTask[]>(initialTasks)
   const [createOpen, setCreateOpen] = useState(false)
   const [selectedTask, setSelectedTask] = useState<DashboardTask | null>(null)
-  const { toast } = useToast()
+  const router = useRouter()
 
   const refreshTasks = useCallback(() => {
     fetch("/api/tasks")
       .then((r) => r.json())
       .then((data) => {
-        setTasks(Array.isArray(data) ? data : [])
+        setTasks(data?.tasks && Array.isArray(data.tasks) ? data.tasks : [])
       })
       .catch(() => {})
   }, [])
@@ -211,7 +231,12 @@ export function DashboardContent({
   useEffect(() => {
     const handler = () => refreshTasks()
     window.addEventListener("task-created", handler)
-    return () => window.removeEventListener("task-created", handler)
+    const newTaskHandler = () => setCreateOpen(true)
+    window.addEventListener("kai:new-task", newTaskHandler)
+    return () => {
+      window.removeEventListener("task-created", handler)
+      window.removeEventListener("kai:new-task", newTaskHandler)
+    }
   }, [refreshTasks])
 
   const tasksDueToday = useMemo(
@@ -329,7 +354,12 @@ export function DashboardContent({
             <Plus className="h-4 w-4" />
             Add Task
           </Button>
-          <Button variant="outline" size="sm" className="sm:text-sm">
+          <Button
+            variant="outline"
+            size="sm"
+            className="sm:text-sm"
+            onClick={() => router.push("/calendar")}
+          >
             <Calendar className="h-4 w-4" />
             View Calendar
           </Button>
@@ -380,7 +410,12 @@ export function DashboardContent({
       <div className="mt-6 sm:mt-8">
         <div className="flex items-center justify-between">
           <h2 className="text-base sm:text-lg font-bold text-foreground">Upcoming</h2>
-          <Button variant="ghost" size="sm" className="text-muted-foreground text-xs sm:text-sm">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground text-xs sm:text-sm"
+            onClick={() => router.push("/tasks")}
+          >
             View all
             <ArrowRight className="h-4 w-4" />
           </Button>
@@ -453,6 +488,10 @@ export function DashboardContent({
             updatedAt: selectedTask.updatedAt,
           }}
           onClose={() => setSelectedTask(null)}
+          onDeleted={() => {
+            setTasks((prev) => prev.filter((t) => t.id !== selectedTask.id))
+            refreshTasks()
+          }}
         />
       )}
     </>

@@ -2,8 +2,9 @@ import { auth } from "@clerk/nextjs/server"
 import { db } from "@/lib/db"
 import { tasks } from "@/lib/db/schema"
 import { getOrCreateUser } from "@/lib/user-sync"
-import { eq, desc, and, gte } from "drizzle-orm"
+import { eq, desc, and, gte, sql } from "drizzle-orm"
 import { AnalyticsContent, type AnalyticsTask } from "./analytics-content"
+import { fromDueDate } from "@/lib/date"
 
 export const dynamic = "force-dynamic"
 
@@ -20,7 +21,7 @@ async function getAnalyticsData(userId: string): Promise<{
   oneYearAgo.setHours(0, 0, 0, 0)
 
   // Fetch tasks and heatmap data in parallel directly on the server
-  const [allTasksRows, heatmapTasksRows] = await Promise.all([
+  const [allTasksRows, heatmapDayRows] = await Promise.all([
     db
       .select({
         id: tasks.id,
@@ -33,20 +34,23 @@ async function getAnalyticsData(userId: string): Promise<{
       })
       .from(tasks)
       .where(eq(tasks.userId, dbUser.id))
-      .orderBy(desc(tasks.createdAt)),
+      .orderBy(desc(tasks.createdAt))
+      .limit(400),
 
+    // Aggregate in SQL — never ship a year of rows to JS for the heatmap
     db
       .select({
-        completedAt: tasks.completedAt,
-        createdAt: tasks.createdAt,
+        day: sql<string>`date_trunc('day', coalesce(${tasks.completedAt}, ${tasks.createdAt}))`.as("day"),
+        count: sql<number>`count(*)`.as("count"),
       })
       .from(tasks)
       .where(
         and(
           eq(tasks.userId, dbUser.id),
-          gte(tasks.createdAt, oneYearAgo)
+          gte(sql`coalesce(${tasks.completedAt}, ${tasks.createdAt})`, oneYearAgo)
         )
-      ),
+      )
+      .groupBy(sql`date_trunc('day', coalesce(${tasks.completedAt}, ${tasks.createdAt}))`),
   ])
 
   const tasksList: AnalyticsTask[] = allTasksRows.map((t) => ({
@@ -55,16 +59,16 @@ async function getAnalyticsData(userId: string): Promise<{
     status: t.status,
     priority: t.priority,
     completedAt: t.completedAt ? t.completedAt.toISOString() : null,
-    dueDate: t.dueDate ? t.dueDate.toISOString() : null,
+    dueDate: fromDueDate(t.dueDate),
     createdAt: t.createdAt.toISOString(),
   }))
 
   const dayCounts: Record<string, number> = {}
-  for (const t of heatmapTasksRows) {
-    const dateStr = t.completedAt
-      ? new Date(t.completedAt).toISOString().slice(0, 10)
-      : new Date(t.createdAt).toISOString().slice(0, 10)
-    dayCounts[dateStr] = (dayCounts[dateStr] || 0) + 1
+  for (const row of heatmapDayRows) {
+    const day = new Date(row.day)
+    day.setMinutes(day.getMinutes() - day.getTimezoneOffset())
+    const key = day.toISOString().slice(0, 10)
+    dayCounts[key] = Number(row.count)
   }
 
   const today = new Date(now)

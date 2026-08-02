@@ -1,5 +1,10 @@
 "use client"
 
+// This provider intentionally hydrates persisted theme state from localStorage
+// in an effect after mount; the set-state-in-effect rule doesn't apply to
+// external-storage hydration.
+/* eslint-disable react-hooks/set-state-in-effect */
+
 import * as React from "react"
 
 export type ThemeMode = "light" | "dark" | "system"
@@ -231,20 +236,23 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }
 
+  const contextValue = React.useMemo(
+    () => ({
+      mode,
+      setMode,
+      colorPreset,
+      customColor,
+      setColorPreset,
+      setCustomColor,
+      buttonRadius,
+      setButtonRadius,
+      activePrimaryColor,
+    }),
+    [mode, colorPreset, customColor, buttonRadius, activePrimaryColor]
+  )
+
   return (
-    <ThemeContext.Provider
-      value={{
-        mode,
-        setMode,
-        colorPreset,
-        customColor,
-        setColorPreset,
-        setCustomColor,
-        buttonRadius,
-        setButtonRadius,
-        activePrimaryColor,
-      }}
-    >
+    <ThemeContext.Provider value={contextValue}>
       {children}
     </ThemeContext.Provider>
   )

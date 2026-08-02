@@ -23,6 +23,8 @@ import {
   Palette,
   Menu,
   X,
+  ChevronsLeft,
+  ChevronsRight,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -83,7 +85,7 @@ export function ProtectedShell({
 }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { user } = useUser()
+  const { user, isLoaded: isUserLoaded } = useUser()
   const { signOut, openUserProfile } = useClerk()
   const { mode, setMode } = useTheme()
   const { startNavigation } = useNavigationStatus()
@@ -91,17 +93,43 @@ export function ProtectedShell({
   const [notificationOpen, setNotificationOpen] = React.useState(false)
   const [searchOpen, setSearchOpen] = React.useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false)
 
   // Close mobile drawer on route change
   React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMobileMenuOpen(false)
   }, [pathname])
 
+  // Belt-and-braces client-side auth guard: once Clerk has loaded the session,
+  // if we're not actually signed in (e.g. the server layout passed but the
+  // session cookie was stale during a client navigation), send the user to
+  // the sign-in page instead of rendering an empty shell.
+  React.useEffect(() => {
+    if (isUserLoaded && !user) {
+      const redirectUrl = encodeURIComponent(pathname)
+      window.location.assign(`/sign-in?redirect_url=${redirectUrl}`)
+    }
+  }, [isUserLoaded, user, pathname])
+
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
+      const mod = e.metaKey || e.ctrlKey
+      if (e.key === "k" && mod) {
         e.preventDefault()
         setSearchOpen((prev) => !prev)
+      }
+      if (e.key === "." && mod) {
+        e.preventDefault()
+        setSearchOpen((prev) => !prev)
+      }
+      if (e.key === "/" && mod) {
+        e.preventDefault()
+        setSidebarCollapsed((prev) => !prev)
+      }
+      if (e.key === "n" && mod && !e.shiftKey) {
+        e.preventDefault()
+        window.dispatchEvent(new CustomEvent("kai:new-task"))
       }
       if (e.key === "Escape") {
         setMobileMenuOpen(false)
@@ -127,7 +155,8 @@ export function ProtectedShell({
 
   const SidebarContent = (
     <div className="flex flex-col h-full">
-      <div className="flex h-16 items-center justify-between px-5 border-b border-border/40">
+      {/* Mobile-only header (desktop has its own above) */}
+      <div className="md:hidden flex h-16 items-center justify-between px-5 border-b border-border/40">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-sm">
             K
@@ -192,11 +221,50 @@ export function ProtectedShell({
     </div>
   )
 
+  // While Clerk is still loading the session, render a branded loader instead
+  // of a blank white page (this is the state users hit right after sign-in).
+  if (!isUserLoaded) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-sm animate-pulse">
+            K
+          </div>
+          <p className="text-xs font-medium text-muted-foreground">Loading Kai...</p>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <TooltipProvider>
       <div className="flex h-screen bg-background text-foreground transition-colors duration-200 overflow-hidden">
         {/* Desktop Permanent Sidebar */}
-        <aside className="hidden md:flex w-[260px] flex-col border-r border-border bg-sidebar dark:bg-sidebar shrink-0">
+        <aside className={cn("hidden md:flex flex-col border-r border-border bg-sidebar dark:bg-sidebar shrink-0 transition-[width] duration-200 ease-out", sidebarCollapsed ? "w-16" : "w-[260px]")}>
+          <div className={cn("flex h-16 items-center border-b border-border/40", sidebarCollapsed ? "justify-center px-2" : "justify-between px-5")}>
+            <div className="flex items-center gap-2.5 overflow-hidden">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-sm">
+                K
+              </div>
+              {!sidebarCollapsed && (
+                <span className="text-base font-bold tracking-tight text-foreground whitespace-nowrap">Kai</span>
+              )}
+            </div>
+            {!sidebarCollapsed && (
+              <Button variant="ghost" size="icon" className="hidden md:flex h-7 w-7 text-muted-foreground" onClick={() => setSidebarCollapsed(true)} aria-label="Collapse sidebar">
+                <ChevronsLeft className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+          {sidebarCollapsed ? (
+            <button
+              onClick={() => setSidebarCollapsed(false)}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground transition-colors self-center mt-3"
+              aria-label="Expand sidebar"
+            >
+              <ChevronsRight className="h-4 w-4" />
+            </button>
+          ) : null}
           {SidebarContent}
         </aside>
 
@@ -293,7 +361,7 @@ export function ProtectedShell({
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full ring-2 ring-primary/20 hover:ring-primary/50 transition-all shrink-0">
                     <Avatar className="h-8 w-8">
-                      <AvatarImage src={user?.imageUrl} alt={userFullName} />
+                      <AvatarImage src={user?.imageUrl} alt={userFullName} loading="lazy" decoding="async" />
                       <AvatarFallback className="bg-primary text-xs font-bold text-primary-foreground">
                         {initials}
                       </AvatarFallback>

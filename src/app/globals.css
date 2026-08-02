@@ -12,6 +12,9 @@
   --color-card: #ffffff;
   --color-card-foreground: #09090b;
 
+  --color-popover: #ffffff;
+  --color-popover-foreground: #09090b;
+
   --color-muted: #f4f4f5;
   --color-muted-foreground: #71717a;
 
@@ -34,6 +37,9 @@ html.dark {
   --color-card: #18181b;
   --color-card-foreground: #f4f4f5;
 
+  --color-popover: #18181b;
+  --color-popover-foreground: #f4f4f5;
+
   --color-muted: #27272a;
   --color-muted-foreground: #a1a1aa;
 
@@ -50,6 +56,12 @@ html.dark {
 
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+
+  --color-card: var(--color-card);
+  --color-card-foreground: var(--color-card-foreground);
+
+  --color-popover: var(--color-popover);
+  --color-popover-foreground: var(--color-popover-foreground);
 
   --color-muted: var(--color-muted);
   --color-muted-foreground: var(--color-muted-foreground);
@@ -141,6 +153,145 @@ body {
   100% {
     background-position: 200% 0;
   }
+}
+
+/* Radix data-state enter/exit animations replacing framer-motion.
+   ~150ms micro-interactions — kept cheap and GPU-friendly (opacity/transform only). */
+@keyframes kai-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes kai-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes kai-zoom-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes kai-zoom-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+}
+
+@keyframes kai-dropdown-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes kai-dropdown-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.95);
+  }
+}
+
+@keyframes kai-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes kai-popover-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+}
+
+@keyframes kai-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes kai-toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+}
+
+@utility animate-kai-fade-in {
+  animation: kai-fade-in 0.15s ease-out;
+}
+@utility animate-kai-fade-out {
+  animation: kai-fade-out 0.12s ease-in;
+}
+@utility animate-kai-zoom-in {
+  animation: kai-zoom-in 0.15s ease-out;
+}
+@utility animate-kai-zoom-out {
+  animation: kai-zoom-out 0.12s ease-in;
+}
+@utility animate-kai-dropdown-in {
+  animation: kai-dropdown-in 0.15s ease-out;
+}
+@utility animate-kai-dropdown-out {
+  animation: kai-dropdown-out 0.12s ease-in;
+}
+@utility animate-kai-popover-in {
+  animation: kai-popover-in 0.12s ease-out;
+}
+@utility animate-kai-popover-out {
+  animation: kai-popover-out 0.12s ease-in;
+}
+@utility animate-kai-toast-in {
+  animation: kai-toast-in 0.18s ease-out;
+}
+@utility animate-kai-toast-out {
+  animation: kai-toast-out 0.14s ease-in forwards;
 }
 
 @utility animate-shimmer {

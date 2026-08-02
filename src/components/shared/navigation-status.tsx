@@ -147,6 +147,20 @@ export function NavigationStatusProvider({
     }, 150)
   }, [clearTimers])
 
+  // Complete navigation
+  const markPageLoaded = React.useCallback(() => {
+    clearTimers()
+    setStage("completed")
+    setProgress(100)
+
+    resetTimerRef.current = setTimeout(() => {
+      setStage("idle")
+      setProgress(0)
+      setTargetPath(null)
+      setTargetLabel(null)
+    }, 500)
+  }, [clearTimers])
+
   // Skeleton unmounted hook
   const markSkeletonUnmounted = React.useCallback(() => {
     isSkeletonActive.current = false
@@ -169,21 +183,7 @@ export function NavigationStatusProvider({
     resetTimerRef.current = setTimeout(() => {
       markPageLoaded()
     }, 350)
-  }, [clearTimers])
-
-  // Complete navigation
-  const markPageLoaded = React.useCallback(() => {
-    clearTimers()
-    setStage("completed")
-    setProgress(100)
-
-    resetTimerRef.current = setTimeout(() => {
-      setStage("idle")
-      setProgress(0)
-      setTargetPath(null)
-      setTargetLabel(null)
-    }, 500)
-  }, [clearTimers])
+  }, [clearTimers, markPageLoaded])
 
   // Handle URL change from SearchParamsWatcher
   const prevUrlRef = React.useRef(pathname)
@@ -242,19 +242,24 @@ export function NavigationStatusProvider({
     }
   }, [startNavigation])
 
+  // Memoize so interval-driven progress ticks (setProgress every ~100ms) don't
+  // re-render every consumer under this root-layout provider on each tick.
+  const contextValue = React.useMemo(
+    () => ({
+      stage,
+      progress,
+      targetPath,
+      targetLabel,
+      startNavigation,
+      markSkeletonMounted,
+      markSkeletonUnmounted,
+      markPageLoaded,
+    }),
+    [stage, progress, targetPath, targetLabel, startNavigation, markSkeletonMounted, markSkeletonUnmounted, markPageLoaded]
+  )
+
   return (
-    <NavigationStatusContext.Provider
-      value={{
-        stage,
-        progress,
-        targetPath,
-        targetLabel,
-        startNavigation,
-        markSkeletonMounted,
-        markSkeletonUnmounted,
-        markPageLoaded,
-      }}
-    >
+    <NavigationStatusContext.Provider value={contextValue}>
       <React.Suspense fallback={null}>
         <SearchParamsWatcher onUrlChange={handleUrlChange} />
       </React.Suspense>

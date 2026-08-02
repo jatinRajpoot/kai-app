@@ -57,18 +57,6 @@ export {
 } from "./context-menu"
 export { Skeleton } from "./skeleton"
 export { useToast, ToastProvider } from "./toast"
-export {
-  CommandPalette,
-  CommandInput,
-  CommandList,
-  CommandEmpty,
-  CommandGroup,
-  CommandItem,
-  CommandSeparator,
-  CommandShortcut,
-  CommandPaletteProvider,
-  useCommandPalette,
-} from "./command-palette"
 export { EmptyState } from "./empty-state"
 export { HsvColorPicker } from "./hsv-color-picker"
 export type { HsvColorPickerProps } from "./hsv-color-picker"

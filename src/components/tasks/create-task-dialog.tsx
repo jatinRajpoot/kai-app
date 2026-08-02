@@ -27,6 +27,7 @@ import { useToast } from '@/components/ui/toast'
 interface CreateTaskDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  defaultDueDate?: string | null
 }
 
 interface ProjectOption {
@@ -34,7 +35,7 @@ interface ProjectOption {
   name: string
 }
 
-export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) {
+export function CreateTaskDialog({ open, onOpenChange, defaultDueDate }: CreateTaskDialogProps) {
   const [loading, setLoading] = useState(false)
   const [projects, setProjects] = useState<ProjectOption[]>([])
   const [projectsLoading, setProjectsLoading] = useState(false)
@@ -47,7 +48,7 @@ export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) 
       description: '',
       priority: 'medium',
       status: 'todo',
-      dueDate: undefined,
+      dueDate: defaultDueDate || undefined,
       projectId: undefined,
     },
   })
@@ -66,6 +67,14 @@ export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) 
 
   useEffect(() => {
     if (open) {
+      reset({
+        title: '',
+        description: '',
+        priority: 'medium',
+        status: 'todo',
+        dueDate: defaultDueDate || undefined,
+        projectId: undefined,
+      })
       setProjectsLoading(true)
       fetch('/api/projects')
         .then((r) => r.json())
@@ -75,7 +84,7 @@ export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) 
         .catch(() => setProjects([]))
         .finally(() => setProjectsLoading(false))
     }
-  }, [open])
+  }, [open, defaultDueDate, reset])
 
   async function onSubmit(data: CreateTaskInput) {
     setLoading(true)
@@ -129,8 +138,8 @@ export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) 
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 py-2">
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-gray-700">
-              Title <span className="text-red-500">*</span>
+            <label className="text-sm font-medium text-foreground">
+              Title <span className="text-destructive">*</span>
             </label>
             <Input
               placeholder="What needs to be done?"
@@ -141,7 +150,7 @@ export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) 
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-gray-700">Description</label>
+            <label className="text-sm font-medium text-foreground">Description</label>
             <Textarea
               placeholder="Add more details..."
               rows={3}
@@ -152,7 +161,7 @@ export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) 
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-gray-700">Priority</label>
+              <label className="text-sm font-medium text-foreground">Priority</label>
               <Select
                 value={selectedPriority}
                 onValueChange={(val) =>
@@ -175,7 +184,7 @@ export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) 
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-gray-700">Due Date</label>
+              <label className="text-sm font-medium text-foreground">Due Date</label>
               <Input
                 type="date"
                 {...register('dueDate')}
@@ -185,7 +194,7 @@ export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) 
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-gray-700">Project</label>
+            <label className="text-sm font-medium text-foreground">Project</label>
             <Select
               value={selectedProjectId || '__none__'}
               onValueChange={(val) =>

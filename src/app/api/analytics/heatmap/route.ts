@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { tasks } from "@/lib/db/schema";
 import { getOrCreateUser } from "@/lib/user-sync";
-import { eq, and, gte } from "drizzle-orm";
+import { eq, and, gte, sql } from "drizzle-orm";
+import { jsonResponse } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
@@ -18,26 +19,27 @@ export async function GET() {
     oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
     oneYearAgo.setHours(0, 0, 0, 0);
 
-    const userTasks = await db
+    // Aggregate in SQL — don't ship a year of rows to JS
+    const dayRows = await db
       .select({
-        completedAt: tasks.completedAt,
-        createdAt: tasks.createdAt,
+        day: sql<string>`date_trunc('day', coalesce(${tasks.completedAt}, ${tasks.createdAt}))`.as("day"),
+        count: sql<number>`count(*)`.as("count"),
       })
       .from(tasks)
       .where(
         and(
           eq(tasks.userId, dbUser.id),
-          gte(tasks.createdAt, oneYearAgo)
+          gte(sql`coalesce(${tasks.completedAt}, ${tasks.createdAt})`, oneYearAgo)
         )
-      );
+      )
+      .groupBy(sql`date_trunc('day', coalesce(${tasks.completedAt}, ${tasks.createdAt}))`);
 
     const dayCounts: Record<string, number> = {};
-
-    for (const task of userTasks) {
-      const dateStr = task.completedAt
-        ? new Date(task.completedAt).toISOString().slice(0, 10)
-        : new Date(task.createdAt).toISOString().slice(0, 10);
-      dayCounts[dateStr] = (dayCounts[dateStr] || 0) + 1;
+    for (const row of dayRows) {
+      const day = new Date(row.day);
+      day.setMinutes(day.getMinutes() - day.getTimezoneOffset());
+      const key = day.toISOString().slice(0, 10);
+      dayCounts[key] = Number(row.count);
     }
 
     const today = new Date(now);
@@ -65,7 +67,7 @@ export async function GET() {
       weeks.push(week);
     }
 
-    return NextResponse.json({ weeks });
+    return jsonResponse({ weeks });
   } catch (error) {
     console.error("GET /api/analytics/heatmap error:", error);
     return NextResponse.json(

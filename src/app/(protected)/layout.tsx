@@ -1,3 +1,4 @@
+import { ClerkProvider } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server"
 import { ProtectedShell } from "./protected-shell"
 
@@ -10,8 +11,10 @@ export default async function ProtectedLayout({
   await auth.protect()
 
   return (
-    <ProtectedShell>
-      {children}
-    </ProtectedShell>
+    <ClerkProvider>
+      <ProtectedShell>
+        {children}
+      </ProtectedShell>
+    </ClerkProvider>
   )
 }

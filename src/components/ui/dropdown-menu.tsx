@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
-import { motion } from "framer-motion"
 import { cn } from "@/lib/utils"
 
 const DropdownMenu = DropdownMenuPrimitive.Root
@@ -16,22 +15,12 @@ const DropdownMenuContent = React.forwardRef<
     <DropdownMenuPrimitive.Content
       ref={ref}
       sideOffset={sideOffset}
-      asChild
+      className={cn(
+        "z-50 min-w-[12rem] overflow-hidden rounded-2xl border border-border bg-card p-1.5 text-card-foreground shadow-xl dark:shadow-black/60 backdrop-blur-md data-[state=open]:animate-kai-dropdown-in data-[state=closed]:animate-kai-dropdown-out",
+        className
+      )}
       {...props}
-    >
-      <motion.div
-        className={cn(
-          "z-50 min-w-[12rem] overflow-hidden rounded-2xl border border-border bg-card p-1.5 text-card-foreground shadow-xl dark:shadow-black/60 backdrop-blur-md",
-          className
-        )}
-        initial={{ opacity: 0, y: -6, scale: 0.95 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: -6, scale: 0.95 }}
-        transition={{ duration: 0.15, ease: "easeOut" }}
-      >
-        {props.children}
-      </motion.div>
-    </DropdownMenuPrimitive.Content>
+    />
   </DropdownMenuPrimitive.Portal>
 ))
 DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName
